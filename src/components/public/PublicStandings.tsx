@@ -144,6 +144,12 @@ export default function PublicStandings({ mainFases, results: rawResults, player
         }));
     }, [filteredByFase, groups, hasAnyGroup, players, lowerWins, h2hFirst, criteria]);
     const totalRows = sections.reduce((acc, s) => acc + s.rows.length, 0);
+    // Keep the official classification on the concluded phase, while showing
+    // the ongoing published matches independently below it.
+    const partialFase = [...(mainFases || FASES)].reverse().find(f =>
+        f !== "Fase de Grupos" && !isSideFase(f) &&
+        matchups.some(m => m.fase === f && m.published));
+    const showPartial = partialFase && phaseStatuses.find(p => p.fase === partialFase)?.status !== "concluida";
     const phaseStatus = phaseStatuses.find(p => p.fase === selectedFase)?.status || "em_andamento";
     const isInProgress = phaseStatus === "em_andamento" && totalRows > 0;
     const isConcluded = phaseStatus === "concluida";
@@ -329,10 +335,10 @@ export default function PublicStandings({ mainFases, results: rawResults, player
             </AlertDescription>
           </Alert>))}
 
-      {isInProgress && selectedFase !== "Fase de Grupos" && <BracketView
+      {showPartial && <BracketView
         matchups={matchups.filter(m => m.published)} results={results} players={players}
-        faseOrder={[selectedFase]} lowerWins={lowerWins}
-        title={tr("Classificação parcial — {0}", { "0": tr(selectedFase) })} />}
+        faseOrder={partialFase === "Final" ? ["Final", "Disputa de 3º Lugar"] : [partialFase!]} lowerWins={lowerWins}
+        title={tr("Classificação parcial — {0}", { "0": tr(partialFase!) })} />}
       {totalRows === 0 ? (<Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             <BarChart3 className="h-10 w-10 mx-auto mb-3 opacity-40" aria-hidden="true"/>

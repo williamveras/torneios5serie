@@ -261,7 +261,9 @@
     "Não foi possível carregar a lista. Tentaremos novamente em instantes.": "Unable to load the list. We will try again shortly.",
     "A lista deste sorteio está aguardando revisão do organizador.": "The list for this draw is awaiting review by the organizer.",
     "Este sorteio não está mais pendente. Atualize a página para consultar o resultado.": "This draw is no longer pending. Refresh the page to see the result.",
-    "A lista de participantes está sendo atualizada. Aguarde alguns instantes.": "The participant list is being updated. Please wait a moment."
+    "A lista de participantes está sendo atualizada. Aguarde alguns instantes.": "The participant list is being updated. Please wait a moment.",
+    "{0} ocorrência": "{0} occurrence",
+    "{0} ocorrências": "{0} occurrences"
   },
   "es": {
     " (rodada atual)": " (ronda actual)",
@@ -525,7 +527,9 @@
     "Não foi possível carregar a lista. Tentaremos novamente em instantes.": "No se pudo cargar la lista. Lo intentaremos de nuevo en unos instantes.",
     "A lista deste sorteio está aguardando revisão do organizador.": "La lista de este sorteo está pendiente de revisión por el organizador.",
     "Este sorteio não está mais pendente. Atualize a página para consultar o resultado.": "Este sorteo ya no está pendiente. Actualiza la página para consultar el resultado.",
-    "A lista de participantes está sendo atualizada. Aguarde alguns instantes.": "La lista de participantes se está actualizando. Espera unos instantes."
+    "A lista de participantes está sendo atualizada. Aguarde alguns instantes.": "La lista de participantes se está actualizando. Espera unos instantes.",
+    "{0} ocorrência": "{0} incidencia",
+    "{0} ocorrências": "{0} incidencias"
   },
   "fr": {
     " (rodada atual)": " (tour actuel)",
@@ -789,7 +793,9 @@
     "Não foi possível carregar a lista. Tentaremos novamente em instantes.": "Impossible de charger la liste. Une nouvelle tentative aura lieu dans quelques instants.",
     "A lista deste sorteio está aguardando revisão do organizador.": "La liste de ce tirage attend la vérification de l’organisateur.",
     "Este sorteio não está mais pendente. Atualize a página para consultar o resultado.": "Ce tirage n’est plus en attente. Actualisez la page pour consulter le résultat.",
-    "A lista de participantes está sendo atualizada. Aguarde alguns instantes.": "La liste des participants est en cours de mise à jour. Patientez quelques instants."
+    "A lista de participantes está sendo atualizada. Aguarde alguns instantes.": "La liste des participants est en cours de mise à jour. Patientez quelques instants.",
+    "{0} ocorrência": "{0} occurrence",
+    "{0} ocorrências": "{0} occurrences"
   },
   "it": {
     " (rodada atual)": " (turno attuale)",
@@ -1053,6 +1059,8 @@
     "Não foi possível carregar a lista. Tentaremos novamente em instantes.": "Impossibile caricare la lista. Riproveremo tra poco.",
     "A lista deste sorteio está aguardando revisão do organizador.": "La lista di questo sorteggio è in attesa di verifica da parte dell’organizzatore.",
     "Este sorteio não está mais pendente. Atualize a página para consultar o resultado.": "Questo sorteggio non è più in attesa. Aggiorna la pagina per consultare il risultato.",
-    "A lista de participantes está sendo atualizada. Aguarde alguns instantes.": "La lista dei partecipanti è in aggiornamento. Attendi qualche istante."
+    "A lista de participantes está sendo atualizada. Aguarde alguns instantes.": "La lista dei partecipanti è in aggiornamento. Attendi qualche istante.",
+    "{0} ocorrência": "{0} occorrenza",
+    "{0} ocorrências": "{0} occorrenze"
   }
 }

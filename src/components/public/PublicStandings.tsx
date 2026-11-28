@@ -299,7 +299,7 @@ export default function PublicStandings({ mainFases, results: rawResults, player
                         <span className="public-line-content">{keepTogether(tr("{0} pontos de vit\u00F3ria, {1} pontos de mesa.", { "0": s.pontosJogo, "1": s.pontosMesa }))}</span>
                       </p>
                       <p className={`text-sm ${scrollLine} ${s.hasPenalty ? "text-destructive" : "text-muted-foreground"}`}>
-                        <span className="public-line-content">{keepTogether(tr("Penalidades: {0}.", { "0": tr(s.penalidades) }))}</span><RankingMetrics row={s} />
+                        <span className="public-line-content">{keepTogether(tr(s.penalidades))}<RankingMetrics row={s} /></span>
                       </p>
                     </div>
                   </li>);

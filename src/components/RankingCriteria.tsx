@@ -4,8 +4,9 @@ import type { StandingRow } from "@/lib/standings";
 
 export function RankingMetrics({ row }: { row: StandingRow }) {
   usePublicLanguage();
-  if (row.wins === undefined) return null;
-  return <span className="block text-xs text-muted-foreground whitespace-normal">{t("Ocorrências de penalidade")}: {row.penaltyCount || 0}</span>;
+  const count = row.penaltyCount ?? 0;
+  if (count === 0) return null;
+  return <span>{" — "}{t(count === 1 ? "{0} ocorrência" : "{0} ocorrências", { "0": count })}</span>;
 }
 export default function RankingCriteria({ criteria }: { criteria?: string[] | null }) {
   usePublicLanguage();

@@ -589,7 +589,8 @@ export default function StandingsTab({ tournamentId }: Props) {
               results={results}
               players={playerLites}
               champion={champion}
-              hideUnplayed
+              lowerWins={lowerWins}
+              faseOrder={activeElim === "Final" ? ["Final", "Disputa de 3º Lugar"] : [activeElim]}
               title={`Classificação parcial — ${activeElim}`}
             />
           </div>

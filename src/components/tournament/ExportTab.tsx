@@ -18,11 +18,31 @@ import {
   buildWorkbook,
   downloadBlob,
   type BuildCtx,
-  type ExpPlayer,
-  type ExpTeamMember,
-  type ExpMatchup,
-  type ExpResult,
 } from "@/lib/exportPartner";
+
+// Page all source tables so large tournaments are not silently truncated.
+async function exportRows(query: () => any) {
+  const rows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await query().order("id").range(from, from + 999);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) return rows;
+  }
+}
+async function loadExportContext(tournamentId: string, tournamentName: string): Promise<BuildCtx> {
+  const [players, members, matchups, results, settings] = await Promise.all([
+    exportRows(() => supabase.from("players").select("id,nome_completo,nick_playroom,is_team,eliminado,elimination_reason").eq("tournament_id", tournamentId)),
+    exportRows(() => supabase.from("team_members").select("id,team_id,member_nome,member_nick,position,players!inner(tournament_id)").eq("players.tournament_id", tournamentId)),
+    exportRows(() => supabase.from("matchups").select("id,fase,grupo,rodada,player1_id,player2_id,created_at,mesa_numero").eq("tournament_id", tournamentId)),
+    fetchAllMatchResults(tournamentId),
+    supabase.from("tournaments").select("lower_score_wins,tie_breaker_order,h2h_before_mesa").eq("id", tournamentId).single(),
+  ]);
+  if (settings.error) throw settings.error;
+  return { players, teamMembers: members.sort((a,b) => a.position - b.position), matchups, results, tournamentName,
+    lowerWins: settings.data.lower_score_wins === true, h2hFirst: settings.data.h2h_before_mesa === true,
+    criteria: settings.data.tie_breaker_order };
+}
 
 interface Props {
   tournamentId: string;
@@ -33,6 +53,8 @@ type FileType = "txt" | "xlsx";
 type TxtMode = "zip" | "avulso";
 
 export default function ExportTab({ tournamentId, tournamentName }: Props) {
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [ctx, setCtx] = useState<BuildCtx | null>(null);
@@ -47,37 +69,20 @@ export default function ExportTab({ tournamentId, tournamentName }: Props) {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const [{ data: players }, { data: members }, { data: matchups }, results] = await Promise.all([
-        supabase.from("players").select("id,nome_completo,nick_playroom,is_team").eq("tournament_id", tournamentId),
-        supabase
-          .from("team_members")
-          .select("team_id, member_nome, member_nick, players!inner(tournament_id)")
-          .eq("players.tournament_id", tournamentId),
-        supabase.from("matchups").select("id,fase,player1_id,player2_id,created_at,mesa_numero").eq("tournament_id", tournamentId),
-        fetchAllMatchResults(tournamentId),
-      ]);
+      setLoadError(false);
+      const next = await loadExportContext(tournamentId, tournamentName);
       if (cancelled) return;
-      const teamMembers: ExpTeamMember[] = (members || []).map((m: any) => ({
-        team_id: m.team_id,
-        member_nome: m.member_nome,
-        member_nick: m.member_nick,
-      }));
-      const next: BuildCtx = {
-        players: (players as ExpPlayer[]) || [],
-        teamMembers,
-        matchups: (matchups as ExpMatchup[]) || [],
-        results: (results as ExpResult[]) || [],
-        tournamentName,
-      };
       setCtx(next);
       const fases = [...new Set(next.results.map((r) => r.fase || "Fase de Grupos"))];
       setFase(fases.includes("Fase de Grupos") ? "Fase de Grupos" : fases[0] || "");
       setLoading(false);
-    })();
+    })().catch(error => {
+      if (!cancelled) { setLoading(false); setLoadError(true); toast.error("Não foi possível carregar os dados da exportação", { description: error.message }); }
+    });
     return () => {
       cancelled = true;
     };
-  }, [tournamentId, tournamentName]);
+  }, [tournamentId, tournamentName, reload]);
 
   const fases = useMemo(() => {
     if (!ctx) return [] as string[];
@@ -133,6 +138,7 @@ export default function ExportTab({ tournamentId, tournamentName }: Props) {
     if (!ctx || !fase) return;
     setBusy(true);
     try {
+      const ctx = await loadExportContext(tournamentId, tournamentName);
       if (fileType === "xlsx") {
         const buf = buildWorkbook(ctx, fase, chosen, includeGeneral);
         const name = isGroupPhase
@@ -158,6 +164,13 @@ export default function ExportTab({ tournamentId, tournamentName }: Props) {
     }
   };
 
+  const downloadFreshText = async (filename: string, build: (data: BuildCtx) => string) => {
+    setBusy(true);
+    try { dlText(filename, build(await loadExportContext(tournamentId, tournamentName))); }
+    catch (error: any) { toast.error("Falha ao exportar", { description: error.message }); }
+    finally { setBusy(false); }
+  };
+  if (loadError) return <Card><CardContent className="p-6 space-y-3"><p>Não foi possível carregar os dados da exportação.</p><Button onClick={() => setReload(n => n + 1)}>Tentar novamente</Button></CardContent></Card>;
   if (loading) {
     return (
       <Card>
@@ -286,7 +299,7 @@ export default function ExportTab({ tournamentId, tournamentName }: Props) {
               {chosen.map((r) => (
                 <div key={r} className="flex items-center gap-3">
                   <span className="text-sm w-24">Rodada {r}</span>
-                  <Button size="sm" variant="outline" onClick={() => dlText(`rodada${r}.txt`, buildRoundTxt(ctx, r))}>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => downloadFreshText(`rodada${r}.txt`, data => buildRoundTxt(data, r))}>
                     <FileText className="h-3 w-3 mr-1" /> Baixar rodada{r}.txt
                   </Button>
                 </div>
@@ -297,7 +310,7 @@ export default function ExportTab({ tournamentId, tournamentName }: Props) {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => dlText("resultados gerais.txt", buildGeneralTxt(ctx, chosen))}
+                    disabled={busy} onClick={() => downloadFreshText("resultados gerais.txt", data => buildGeneralTxt(data, chosen))}
                   >
                     <FileText className="h-3 w-3 mr-1" /> Baixar resultados gerais.txt
                   </Button>

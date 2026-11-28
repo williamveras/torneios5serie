@@ -5,6 +5,10 @@
 // Ver scripts de referência enviados pelo parceiro (exportar_fases.py e
 // gerar_classificacao_torneio_6.py).
 
+import { computeStandings } from "./standings";
+import { applyPlayerEliminations } from "./playerElimination";
+import { matchOutcome, outcomeLabel } from "./matchOutcome";
+import type { Tables } from "@/integrations/supabase/types";
 import JSZip from "jszip";
 import * as XLSX from "xlsx-js-style";
 import { formatPlayerWithTeam } from "./playerDisplay";
@@ -14,6 +18,8 @@ export interface ExpPlayer {
   nome_completo: string | null;
   nick_playroom: string | null;
   is_team: boolean | null;
+  eliminado?: boolean;
+  elimination_reason?: string | null;
 }
 
 export interface ExpTeamMember {
@@ -39,6 +45,8 @@ export interface ExpResult {
 }
 
 export interface ExpMatchup {
+  grupo?: string | null;
+  rodada?: number | null;
   id: string;
   fase: string | null;
   player1_id: string;
@@ -65,16 +73,11 @@ const cmpGroup = (a: string, b: string) => {
   return as.localeCompare(bs);
 };
 
-const parsePenalties = (raw: string | null | undefined): { count: number; note: string } => {
-  const s = (raw || "").trim();
-  if (!s) return { count: 0, note: "" };
-  const asInt = parseInt(s, 10);
-  if (!isNaN(asInt) && /^-?\d+$/.test(s)) return { count: asInt, note: "" };
-  // Non-numeric (e.g. "W.O") -> count as 1 penalty with the text as note
-  return { count: 1, note: s };
-};
-
 interface Agg {
+  rank: number;
+  wins: number;
+  status: string;
+  comments: string[];
   group_name: string;
   player_name: string;
   victory_points: number;
@@ -126,46 +129,41 @@ const buildPlayerMesa = (matchups: ExpMatchup[], fase: string) => {
 };
 
 // --------- Agregação ---------
-const aggregate = (
-  rows: ExpResult[],
-  playerName: (id: string) => string,
-  groupOf: (r: ExpResult) => string,
-): Map<string, Map<string, Agg>> => {
-  const byGroup = new Map<string, Map<string, Agg>>();
-  for (const r of rows) {
-    const gname = groupOf(r);
-    const pname = playerName(r.player_id);
-    const gmap = byGroup.get(gname) ?? new Map<string, Agg>();
-    if (!byGroup.has(gname)) byGroup.set(gname, gmap);
-    const cur = gmap.get(pname) ?? {
-      group_name: gname,
-      player_name: pname,
-      victory_points: 0,
-      table_points: 0,
-      penalties: 0,
-      penalty_notes: [] as string[],
-    };
-    cur.victory_points += r.pontos_jogo || 0;
-    cur.table_points += r.pontos_mesa || 0;
-    const p = parsePenalties(r.penalidades);
-    cur.penalties += p.count;
-    if (p.note) cur.penalty_notes.push(p.note);
-    const c = (r.comentario || "").trim();
-    if (c) cur.penalty_notes.push(c);
-    gmap.set(pname, cur);
-  }
-  return byGroup;
+const resultStatus = (ctx: BuildCtx, r: ExpResult): string => {
+  const player = ctx.players.find(p => p.id === r.player_id);
+  if (player?.eliminado && player.elimination_reason) return player.elimination_reason === "withdrawal" ? "Desistente" : "Eliminado por W.O";
+  const match = ctx.matchups.find(m => (m.fase || "Fase de Grupos") === r.fase &&
+    (m.player1_id === r.player_id || m.player2_id === r.player_id) &&
+    (r.fase !== "Fase de Grupos" || ((m.grupo == null || m.grupo === r.grupo) && (m.rodada == null || m.rodada === r.rodada))));
+  if (!match) return "Resultado registrado";
+  const outcome = matchOutcome(match, ctx.results, ctx.lowerWins);
+  return outcome.winnerId ? outcomeLabel(r.fase, outcome.winnerId === r.player_id) : outcome.state;
 };
 
-const playerSort = (a: Agg, b: Agg) => {
-  if (b.victory_points !== a.victory_points) return b.victory_points - a.victory_points;
-  if (b.table_points !== a.table_points) return b.table_points - a.table_points;
-  const aPen = a.penalties > 0 ? 1 : 0;
-  const bPen = b.penalties > 0 ? 1 : 0;
-  if (aPen !== bPen) return aPen - bPen;
-  if (a.penalties !== b.penalties) return a.penalties - b.penalties;
-  return a.player_name.toLowerCase().localeCompare(b.player_name.toLowerCase());
+const aggregate = (
+  rows: ExpResult[], playerName: (id: string) => string,
+  groupOf: (r: ExpResult) => string, ctx: BuildCtx,
+): Map<string, Map<string, Agg>> => {
+  const grouped = new Map<string, ExpResult[]>();
+  for (const r of rows) { const g = groupOf(r); grouped.set(g, [...(grouped.get(g) || []), r]); }
+  const output = new Map<string, Map<string, Agg>>();
+  for (const [group, records] of grouped) {
+    const normalized = records.map(r => ({ ...r, penalidades: r.penalidades || "Sem penalidades" })) as Tables<"match_results">[];
+    const ranked = computeStandings(applyPlayerEliminations(normalized, ctx.players), playerName, playerName,
+      { lowerWins: ctx.lowerWins, h2hFirst: ctx.h2hFirst, criteria: ctx.criteria });
+    output.set(group, new Map(ranked.map(row => {
+      const own = records.filter(r => r.player_id === row.playerId);
+      return [row.playerId, { rank: row.position, group_name: group, player_name: playerName(row.playerId),
+        victory_points: row.pontosJogo, table_points: row.pontosMesa, wins: row.wins || 0,
+        penalties: row.penaltyCount || 0, penalty_notes: row.penalidades === "Sem penalidades" ? [] : [row.penalidades],
+        comments: [...new Set(own.map(r => r.comentario?.trim()).filter((v): v is string => !!v))],
+        status: resultStatus(ctx, own[own.length - 1]),
+      }];
+    })));
+  }
+  return output;
 };
+const playerSort = (a: Agg, b: Agg) => a.rank - b.rank;
 
 // --------- Render TXT ---------
 const renderText = (
@@ -184,16 +182,21 @@ const renderText = (
       parts.push(p.player_name);
       parts.push(String(p.victory_points | 0));
       parts.push(String(p.table_points | 0));
-      if (showEliminated && (p.victory_points | 0) === 0) parts.push("eliminado");
+      parts.push(`Número de vitórias: ${p.wins}`);
+      if (showEliminated) parts.push(p.status);
       if (p.penalties > 0) parts.push(String(p.penalties));
       const notes = p.penalty_notes.filter(Boolean).join("; ");
       if (notes) parts.push(notes);
+      if (p.comments.length) parts.push(`Observações: ${p.comments.join("; ")}`);
     }
   }
   return parts.join("\n").replace(/\s+$/, "") + "\n";
 };
 
 export interface BuildCtx {
+  lowerWins?: boolean;
+  h2hFirst?: boolean;
+  criteria?: string[] | null;
   players: ExpPlayer[];
   teamMembers: ExpTeamMember[];
   matchups: ExpMatchup[];
@@ -215,7 +218,7 @@ const makePlayerNameFn = (ctx: BuildCtx) => {
 export const buildRoundTxt = (ctx: BuildCtx, round: number): string => {
   const nameFn = makePlayerNameFn(ctx);
   const rows = ctx.results.filter((r) => (r.fase || "Fase de Grupos") === "Fase de Grupos" && r.rodada === round);
-  const agg = aggregate(rows, nameFn, (r) => r.grupo || "Sem grupo");
+  const agg = aggregate(rows, nameFn, (r) => r.grupo || "Sem grupo", ctx);
   const title = `Segue abaixo os resultados, dispostos na seguinte ordem:`;
   return renderText(title, agg);
 };
@@ -226,7 +229,7 @@ export const buildGeneralTxt = (ctx: BuildCtx, rounds?: number[]): string => {
   const rows = ctx.results.filter(
     (r) => (r.fase || "Fase de Grupos") === "Fase de Grupos" && (!set || set.has(r.rodada)),
   );
-  const agg = aggregate(rows, nameFn, (r) => r.grupo || "Sem grupo");
+  const agg = aggregate(rows, nameFn, (r) => r.grupo || "Sem grupo", ctx);
   return renderText("Segue abaixo os resultados gerais, dispostos na seguinte ordem:", agg);
 };
 
@@ -238,7 +241,7 @@ export const buildPhaseTxt = (ctx: BuildCtx, fase: string): string => {
   const agg = aggregate(rows, nameFn, (r) => {
     const n = mesa.get(r.player_id);
     return n ? `Mesa ${n}` : "Mesa";
-  });
+  }, ctx);
   return renderText(
     `Segue abaixo os resultados da fase ${fase}, dispostos na seguinte ordem:`,
     agg,
@@ -255,6 +258,9 @@ interface XlsxRow {
   Vitoria: number;
   Jogo: number;
   Situacao: string;
+  Wins: number;
+  Penalties: string;
+  Notes: string;
 }
 
 const formatDate = (v: string | null | undefined): string => {
@@ -329,12 +335,12 @@ const buildRowsForPhase = (
     const vit = r.pontos_jogo || 0;
     const jogo = r.pontos_mesa || 0;
     const pen = (r.penalidades || "").trim();
-    const situacao = !isGroupPhase && vit === 0 ? "eliminado" : pen;
+    const situacao = resultStatus(ctx, r);
     if (!nome) warnings.push(`Registro ${r.id}: nome do jogador vazio.`);
     if (local === "" || local == null) warnings.push(`Registro ${r.id}: ${isGroupPhase ? "grupo" : "mesa"} vazio.`);
     if (!data) warnings.push(`Registro ${r.id}: data vazia.`);
     if (!hora) warnings.push(`Registro ${r.id}: hora vazia.`);
-    rows.push({ Nome: nome, Local: local, Data: data, Hora: hora, Vitoria: vit, Jogo: jogo, Situacao: situacao });
+    rows.push({ Nome: nome, Local: local, Data: data, Hora: hora, Vitoria: vit, Jogo: jogo, Situacao: situacao, Wins: vit > 0 ? 1 : 0, Penalties: pen || "Sem penalidades", Notes: r.comentario || "" });
   }
   rows.sort((a, b) => {
     const la = typeof a.Local === "number" ? a.Local : 999999;
@@ -356,18 +362,18 @@ const makeSheet = (
   const isGroupPhase = fase === "Fase de Grupos";
   const { rows, warnings } = buildRowsForPhase(ctx, fase, round, isGroupPhase);
   const localCol = isGroupPhase ? "Grupo" : "Mesa";
-  const situCol = isGroupPhase ? "Penalidades" : "Situação";
-  const headers = ["Nome", localCol, "Data", "Hora", "Pontos de vitória", "Pontos de jogo", situCol];
+  const situCol = "Situação";
+  const headers = ["Nome", localCol, "Data", "Hora", "Pontos de vitória", "Pontos de mesa", situCol, "Número de vitórias", "Penalidades", "Observações"];
 
   // Row 1: merged title. Row 2: headers. Rows 3+: data
   const aoa: (string | number)[][] = [
     [headerTitle, "", "", "", "", "", ""],
     headers,
-    ...rows.map((r) => [r.Nome, r.Local, r.Data, r.Hora, r.Vitoria, r.Jogo, r.Situacao]),
+    ...rows.map((r) => [r.Nome, r.Local, r.Data, r.Hora, r.Vitoria, r.Jogo, r.Situacao, r.Wins, r.Penalties, r.Notes]),
   ];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: headers.length - 1 } }];
-  ws["!cols"] = autoWidths(headers, rows.map((r) => [r.Nome, r.Local, r.Data, r.Hora, r.Vitoria, r.Jogo, r.Situacao]));
+  ws["!cols"] = autoWidths(headers, rows.map((r) => [r.Nome, r.Local, r.Data, r.Hora, r.Vitoria, r.Jogo, r.Situacao, r.Wins, r.Penalties, r.Notes]));
   ws["!freeze"] = { xSplit: 0, ySplit: 2 } as any;
   ws["!autofilter"] = { ref: `A2:${String.fromCharCode(64 + headers.length)}${aoa.length}` };
 
@@ -407,8 +413,8 @@ const makeGeneralSheet = (ctx: BuildCtx, rounds: number[], headerTitle: string) 
   const rows = ctx.results.filter(
     (r) => (r.fase || "Fase de Grupos") === "Fase de Grupos" && set.has(r.rodada),
   );
-  const agg = aggregate(rows, nameFn, (r) => r.grupo || "Sem grupo");
-  const headers = ["Nome", "Grupo", "Pontos de vitória", "Pontos de jogo", "Penalidades"];
+  const agg = aggregate(rows, nameFn, (r) => r.grupo || "Sem grupo", ctx);
+  const headers = ["Nome", "Grupo", "Pontos de vitória", "Pontos de mesa", "Penalidades sofridas", "Número de vitórias", "Penalidades", "Observações"];
   const data: (string | number)[][] = [];
   for (const g of [...agg.keys()].sort(cmpGroup)) {
     for (const p of [...agg.get(g)!.values()].sort(playerSort)) {
@@ -417,7 +423,10 @@ const makeGeneralSheet = (ctx: BuildCtx, rounds: number[], headerTitle: string) 
         extractGroupNumber(g),
         p.victory_points | 0,
         p.table_points | 0,
-        p.penalties || "",
+        p.penalties,
+        p.wins,
+        p.penalty_notes.join("; ") || "Sem penalidades",
+        p.comments.join("; "),
       ]);
     }
   }

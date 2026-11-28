@@ -1,3 +1,4 @@
+import BracketView from "@/components/BracketView";
 import RankingCriteria, { RankingMetrics } from "@/components/RankingCriteria";
 import { t as tr, usePublicLanguage, localeCode } from "@/lib/publicI18n";
 import { applyPlayerEliminations } from "@/lib/playerElimination";
@@ -328,6 +329,10 @@ export default function PublicStandings({ mainFases, results: rawResults, player
             </AlertDescription>
           </Alert>))}
 
+      {isInProgress && selectedFase !== "Fase de Grupos" && <BracketView
+        matchups={matchups.filter(m => m.published)} results={results} players={players}
+        faseOrder={[selectedFase]} lowerWins={lowerWins}
+        title={tr("Classificação parcial — {0}", { "0": tr(selectedFase) })} />}
       {totalRows === 0 ? (<Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             <BarChart3 className="h-10 w-10 mx-auto mb-3 opacity-40" aria-hidden="true"/>

@@ -32,6 +32,7 @@ interface ModeratorLite {
     nome: string;
 }
 interface Props {
+    mainFases?: string[] | null;
     results: MatchResult[];
     players: PlayerLite[];
     matchups?: Matchup[];
@@ -111,9 +112,9 @@ const formatDayLabel = (d: Date) => {
     const weekday = new Intl.DateTimeFormat(localeCode(), { timeZone: TZ, weekday: "long" }).format(d);
     return tr("Jogos de {0} ({1}/{2})", { "0": weekday, "1": p.day, "2": p.month });
 };
-export default function PublicResults({ results, players, matchups = [], phaseStatuses, moderators, viewMode = "list", defaultExpanded = false, teamMembers = {} }: Props) {
+export default function PublicResults({ mainFases, results, players, matchups = [], phaseStatuses, moderators, viewMode = "list", defaultExpanded = false, teamMembers = {} }: Props) {
     usePublicLanguage();
-    const activeFase = useMemo(() => getActivePublicPhase(phaseStatuses), [phaseStatuses]);
+    const activeFase = useMemo(() => getActivePublicPhase(phaseStatuses, mainFases), [phaseStatuses, mainFases]);
     const availableFases = useMemo(() => {
         const set = new Set<string>(results.map(r => r.fase || "Fase de Grupos"));
         set.add(activeFase);

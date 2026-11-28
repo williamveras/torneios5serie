@@ -1,3 +1,4 @@
+import { useMainFases } from "@/hooks/useMainFases";
 import { useEffect, useMemo, useState } from "react";
 import { getPlayerDisplayName } from "@/lib/playerDisplay";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,6 +36,7 @@ interface Confronto {
 }
 
 export default function StatsTab({ tournamentId }: Props) {
+  const mainFases = useMainFases(tournamentId);
   const [results, setResults] = useState<MatchResult[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
   const [playersMap, setPlayersMap] = useState<Record<string, Player>>({});
@@ -95,7 +97,12 @@ export default function StatsTab({ tournamentId }: Props) {
     return FASES.filter(f => map.has(f)).map(f => ({ fase: f, items: map.get(f)! }));
   }, [results]);
 
-  const activeFase = useMemo(() => getActivePublicPhase(phaseStatuses), [phaseStatuses]);
+  const resolvedFases = useMemo(() => {
+    if (mainFases?.length) return mainFases;
+    const known = new Set([...results, ...matchups].map(r => r.fase || "Fase de Grupos"));
+    return FASES.filter(f => known.has(f) && f !== "Disputa de 3º Lugar");
+  }, [mainFases, results, matchups]);
+  const activeFase = useMemo(() => resolvedFases.length ? getActivePublicPhase(phaseStatuses, resolvedFases) : "", [phaseStatuses, resolvedFases]);
   const activeFaseGames = useMemo(() => {
     const faseData = byFase.find(b => b.fase === activeFase);
     return faseData ? Math.floor(faseData.items.length / 2) : 0;
@@ -229,7 +236,7 @@ export default function StatsTab({ tournamentId }: Props) {
           <CardContent>
             <div className="text-4xl font-bold tabular-nums">{activeFaseGames}</div>
             <p className="text-xs text-muted-foreground mt-1">
-              {activeFase}
+              {activeFase || "Aguardando definição da fase"}
             </p>
           </CardContent>
         </Card>
@@ -257,6 +264,7 @@ export default function StatsTab({ tournamentId }: Props) {
       </div>
 
       <PublicResults
+        mainFases={resolvedFases}
         results={moderatorFilter === "__all__" ? results : results.filter(r => r.registered_by === moderatorFilter)}
         players={playersLite}
         matchups={matchups}

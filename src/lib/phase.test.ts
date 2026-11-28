@@ -37,3 +37,10 @@ describe("nomes das fases por vagas", () => {
     expect(buildMainFases({directPerGroup:2,numGroups:4,repescagemTotal:4,repescagemMode:"playoff",repescagemPlayoffSize:8})![2]).toBe("Oitavas de Final");
   });
 });
+
+it("uses the knockout starting phase and advances without inventing a group phase", () => {
+  const phases = buildMainFases({ eliminationOnly: true, totalParticipants: 16 })!;
+  expect(getActivePublicPhase([], phases)).toBe("Oitavas de Final");
+  expect(getActivePublicPhase([{ fase: "Oitavas de Final", status: "em_andamento" }], phases)).toBe("Oitavas de Final");
+  expect(getActivePublicPhase([{ fase: "Oitavas de Final", status: "concluida" }], phases)).toBe("Quartas de Final");
+});

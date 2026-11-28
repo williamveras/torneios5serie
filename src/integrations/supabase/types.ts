@@ -126,6 +126,7 @@ export type Database = {
           player1_id: string
           player2_id: string
           rodada: number | null
+          matchup_id?: string | null
           tournament_id: string
         }
         Insert: {
@@ -138,6 +139,7 @@ export type Database = {
           player1_id: string
           player2_id: string
           rodada?: number | null
+          matchup_id?: string | null
           tournament_id: string
         }
         Update: {
@@ -150,6 +152,7 @@ export type Database = {
           player1_id?: string
           player2_id?: string
           rodada?: number | null
+          matchup_id?: string | null
           tournament_id?: string
         }
         Relationships: [
@@ -453,6 +456,8 @@ export type Database = {
           per_group: number | null
           player_pool: string[] | null
           rodada: number | null
+          match_start_date?: string | null
+          matches_per_day?: number | null
           scheduled_at: string
           status: string
           tournament_id: string
@@ -470,6 +475,8 @@ export type Database = {
           per_group?: number | null
           player_pool?: string[] | null
           rodada?: number | null
+          match_start_date?: string | null
+          matches_per_day?: number | null
           scheduled_at: string
           status?: string
           tournament_id: string
@@ -487,6 +494,8 @@ export type Database = {
           per_group?: number | null
           player_pool?: string[] | null
           rodada?: number | null
+          match_start_date?: string | null
+          matches_per_day?: number | null
           scheduled_at?: string
           status?: string
           tournament_id?: string
@@ -687,6 +696,14 @@ export type Database = {
       }
     }
     Functions: {
+      preview_match_schedule: {
+        Args: { tid: string; phase: string; round_number: number | null; start_date: string; daily_limit: number }
+        Returns: Json
+      }
+      save_automatic_match_schedule: {
+        Args: { tid: string; phase: string; round_number: number | null; start_date: string; daily_limit: number; expected_token: string; edits: Json }
+        Returns: number
+      }
       can_access_tournament: { Args: { _t: string }; Returns: boolean }
       get_pending_draw_roster: { Args: { draw_id: string }; Returns: Json }
       execute_scheduled_draws: { Args: never; Returns: undefined }

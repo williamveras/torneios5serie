@@ -122,7 +122,7 @@ export default function PublicSchedule({ translations, schedules, players, match
                 const matchupPairKey = pairKey(mu.player1_id, mu.player2_id);
                 const sched = schedules
                     // A repeated pair in a new phase must not inherit its old match date.
-                    .filter(s => s.grupo === fase && pairKey(s.player1_id, s.player2_id) === matchupPairKey)
+                    .filter(s => s.matchup_id === mu.id || (!s.matchup_id && s.grupo === fase && (s.rodada == null || s.rodada === mu.rodada) && pairKey(s.player1_id, s.player2_id) === matchupPairKey))
                     .slice()
                     .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))[0] || null;
                 items.push({ mesa, fase, player1_id: mu.player1_id, player2_id: mu.player2_id, schedule: sched });

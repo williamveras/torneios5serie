@@ -53,6 +53,7 @@ type Player = Tables<"players">;
 
 interface Schedule {
   id: string;
+  matchup_id?: string | null;
   tournament_id: string;
   player1_id: string;
   player2_id: string;
@@ -342,6 +343,7 @@ export default function ScheduleTab({ tournamentId, prefillPlayerId, prefillPlay
     const { error } = await supabase
       .from("match_schedule")
       .update({
+        matchup_id: editItem.player1_id === editPlayer1 && editItem.player2_id === editPlayer2 && editItem.grupo === editGrupo && editItem.rodada === editRodadaNum ? editItem.matchup_id : null,
         grupo: editGrupo,
         player1_id: editPlayer1,
         player2_id: editPlayer2,

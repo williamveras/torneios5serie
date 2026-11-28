@@ -1,0 +1,51 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AutomaticSchedule from "./AutomaticSchedule";
+
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), success: vi.fn(), error: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc } }));
+vi.mock("sonner", () => ({ toast: { success: mocks.success, error: mocks.error } }));
+afterEach(cleanup);
+beforeEach(() => vi.clearAllMocks());
+const plan = { token: "revision", preserved: 1, finished: 0, rows: [{ matchup_id: "m1", player1: "Alpha", player2: "Beta", grupo: "Final", rodada: null, mesa: 1, data_partida: "2099-01-03", horario: "15:00", reason: "fim_de_semana" }] };
+function fillOptions() {
+  fireEvent.change(screen.getByLabelText("Data inicial dos jogos"), { target: { value: "2099-01-01" } });
+  fireEvent.change(screen.getByLabelText("Máximo de jogos por dia"), { target: { value: "2" } });
+}
+describe("automatic match scheduling preview", () => {
+  it("previews without saving, then submits only edited dates with the original revision", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: plan, error: null }).mockResolvedValueOnce({ data: 1, error: null });
+    const saved = vi.fn();
+    render(<AutomaticSchedule tournamentId="t1" phase="Final" rounds={[]} onSaved={saved} />);
+    fillOptions();
+    fireEvent.click(screen.getByRole("button", { name: "Gerar prévia dos horários" }));
+    expect(await screen.findByText("Mesa 1 — Alpha × Beta")).toBeInTheDocument();
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenCalledWith("preview_match_schedule", { tid: "t1", phase: "Final", round_number: null, start_date: "2099-01-01", daily_limit: 2 });
+    fireEvent.change(screen.getByLabelText("Horário de Brasília"), { target: { value: "17:35" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar todos os horários" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(mocks.rpc).toHaveBeenLastCalledWith("save_automatic_match_schedule", expect.objectContaining({ expected_token: "revision", edits: [{ matchup_id: "m1", data_partida: "2099-01-03", horario: "17:35" }] }));
+  });
+  it("discards the preview when the daily limit changes", async () => {
+    mocks.rpc.mockResolvedValue({ data: plan, error: null });
+    render(<AutomaticSchedule tournamentId="t1" phase="Final" rounds={[]} onSaved={vi.fn()} />);
+    fillOptions();
+    fireEvent.click(screen.getByRole("button", { name: "Gerar prévia dos horários" }));
+    await screen.findByText("Mesa 1 — Alpha × Beta");
+    fireEvent.change(screen.getByLabelText("Máximo de jogos por dia"), { target: { value: "3" } });
+    expect(screen.queryByRole("button", { name: "Salvar todos os horários" })).not.toBeInTheDocument();
+  });
+  it("keeps the preview and reports a rejected save without claiming success", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: plan, error: null }).mockResolvedValueOnce({ data: null, error: { message: "Gere a prévia novamente." } });
+    const saved = vi.fn();
+    render(<AutomaticSchedule tournamentId="t1" phase="Final" rounds={[]} onSaved={saved} />);
+    fillOptions();
+    fireEvent.click(screen.getByRole("button", { name: "Gerar prévia dos horários" }));
+    await screen.findByText("Mesa 1 — Alpha × Beta");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar todos os horários" }));
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Gere a prévia novamente."));
+    expect(saved).not.toHaveBeenCalled();
+    expect(mocks.success).not.toHaveBeenCalled();
+  });
+});

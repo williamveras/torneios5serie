@@ -20,6 +20,14 @@ const schedule = (grupo: string, data_partida = "2020-01-01") => ({
 } as Tables<"match_schedule">);
 
 describe("public elimination schedule phase isolation", () => {
+  it("uses the linked matchup instead of a later schedule for the same opponents", () => {
+    const current = { ...matchup("Final"), rodada: 1 };
+    const correct = { ...schedule("Final", "2099-01-01"), matchup_id: current.id, rodada: 1, horario: "10:00:00" };
+    const other = { ...schedule("Final", "2099-01-02"), matchup_id: "other-match", rodada: 2, created_at: "2027-01-01" };
+    render(<PublicSchedule players={players} matchups={[current]} mainFases={["Final"]} schedules={[correct, other]} />);
+    expect(screen.getByText("10:00")).toBeInTheDocument();
+    expect(screen.queryByText("19:30")).not.toBeInTheDocument();
+  });
   it("uses the standard translated label instead of an old machine translation", () => {
     window.history.replaceState(null, "", "/p/test");
     act(() => setPublicLanguage("en"));

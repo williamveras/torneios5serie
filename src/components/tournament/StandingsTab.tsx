@@ -46,7 +46,7 @@ export default function StandingsTab({ tournamentId }: Props) {
   const [players, setPlayers] = useState<Player[]>([]);
   const results = useMemo(() => applyPlayerEliminations(rawResults, players), [rawResults, players]);
   const [phaseStatuses, setPhaseStatuses] = useState<Tables<"phase_status">[]>([]);
-  const [selectedFase, setSelectedFase] = useState<string>("Fase de Grupos");
+  const [phaseChoice, setPhaseChoice] = useState<{ tournamentId: string; fase: string } | null>(null);
   const [matchups, setMatchups] = useState<Tables<"matchups">[]>([]);
   const [numeroRodadas, setNumeroRodadas] = useState<number | null>(null);
   const [campeaoId, setCampeaoId] = useState<string | null>(null);
@@ -54,6 +54,16 @@ export default function StandingsTab({ tournamentId }: Props) {
   const [lowerWins, setLowerWins] = useState<boolean>(false);
   const [criteria, setCriteria] = useState<string[] | null>(null);
   const [h2hFirst, setH2hFirst] = useState<boolean>(false);
+
+  const availableFases = useMemo(() => {
+    const existing = new Set([...results, ...matchups].map(row => row.fase || "Fase de Grupos"));
+    return existing.size > 0 ? FASES.filter(fase => existing.has(fase)) : (mainFases || []);
+  }, [results, matchups, mainFases]);
+  // Derive a valid value immediately, including after asynchronous data arrives.
+  // A previous tournament's manual selection must not leak into the next one.
+  const selectedFase = phaseChoice?.tournamentId === tournamentId && availableFases.includes(phaseChoice.fase)
+    ? phaseChoice.fase : availableFases[0] || "";
+  const setSelectedFase = (fase: string) => setPhaseChoice({ tournamentId, fase });
 
   const loadPhaseStatuses = () => {
     supabase.from("phase_status").select("*").eq("tournament_id", tournamentId).then(({ data }) => {
@@ -109,6 +119,7 @@ export default function StandingsTab({ tournamentId }: Props) {
   const isConcluded = currentPhaseStatus === "concluida";
 
   const togglePhaseStatus = async () => {
+    if (!selectedFase) return;
     const newStatus = isConcluded ? "em_andamento" : "concluida";
     const existing = phaseStatuses.find(p => p.fase === selectedFase);
     if (existing) {
@@ -129,11 +140,6 @@ export default function StandingsTab({ tournamentId }: Props) {
     const p = players.find(pp => pp.id === id);
     return (p?.nome_completo || "").trim() || "Desconhecido";
   };
-
-  const availableFases = useMemo(() => {
-    const fases = [...new Set(results.map(r => r.fase || "Fase de Grupos"))];
-    return FASES.filter(f => fases.includes(f));
-  }, [results]);
 
   const filteredByFase = useMemo(
     () => results.filter(r => (r.fase || "Fase de Grupos") === selectedFase),
@@ -405,9 +411,9 @@ export default function StandingsTab({ tournamentId }: Props) {
         <div className="space-y-2">
           <Label htmlFor="standings-fase">Fase</Label>
           <Select value={selectedFase} onValueChange={setSelectedFase}>
-            <SelectTrigger id="standings-fase" aria-label="Fase" className="w-[200px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="standings-fase" aria-label="Fase" className="w-[200px]"><SelectValue placeholder="Selecione a fase" /></SelectTrigger>
             <SelectContent>
-              {(availableFases.length > 0 ? availableFases : FASES).map(f => (
+              {availableFases.map(f => (
                 <SelectItem key={f} value={f}>{f}</SelectItem>
               ))}
             </SelectContent>
@@ -415,6 +421,7 @@ export default function StandingsTab({ tournamentId }: Props) {
         </div>
         <Button
           variant={isConcluded ? "outline" : "default"}
+          disabled={!selectedFase}
           onClick={togglePhaseStatus}
           size="sm"
         >

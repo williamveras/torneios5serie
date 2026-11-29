@@ -48,7 +48,7 @@ export default function AnnouncementsTab({ tournamentId }: { tournamentId: strin
   if (!data) return <p role="alert">{(error as Error)?.message || "Não foi possível carregar os informes."}</p>;
   return <div className="max-w-2xl space-y-6">
     <form className="space-y-4" onSubmit={event => { event.preventDefault(); setConfirm(true); }}>
-      <p className="text-sm text-muted-foreground">O informe será enviado individualmente aos inscritos com e-mail, incluindo os dois integrantes das duplas. Escreva em português para a tradução automática.</p>
+      <p className="text-sm text-muted-foreground">O informe será enviado individualmente aos inscritos com e-mail. Escreva em português para a tradução automática.</p>
       <div className="space-y-2"><Label htmlFor="announcement-subject">Assunto</Label><Input id="announcement-subject" required maxLength={150} value={subject} onChange={event => { setSubject(event.target.value); requestId.current = null; }} /></div>
       <div className="space-y-2"><Label htmlFor="announcement-body">Mensagem</Label><Textarea id="announcement-body" required maxLength={4000} rows={8} value={body} onChange={event => { setBody(event.target.value); requestId.current = null; }} /></div>
       <Button type="submit" disabled={!subject.trim() || !body.trim() || !data.recipients}>Enviar informe por e-mail</Button>

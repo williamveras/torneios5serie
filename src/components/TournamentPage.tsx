@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import PlayersTab from "./tournament/PlayersTab";
 import MatchupsTab from "./tournament/MatchupsTab";
+import AnnouncementsTab from "./tournament/AnnouncementsTab";
 import ResultsTab from "./tournament/ResultsTab";
 import ScheduleTab from "./tournament/ScheduleTab";
 import StandingsTab from "./tournament/StandingsTab";
@@ -135,9 +136,11 @@ export default function TournamentPage({ tournament, onBack }: Props) {
             <TabsTrigger value="sponsors">Patrocínios</TabsTrigger>
             <TabsTrigger value="regulamento">Regulamento</TabsTrigger>
             <TabsTrigger value="inscricoes">Inscrições</TabsTrigger>
+            <TabsTrigger value="informes">Informes</TabsTrigger>
           </TabsList>
 
           <TabsContent value="sponsors"><SponsorsTab tournamentId={tournament.id} /></TabsContent>
+          <TabsContent value="informes"><AnnouncementsTab key={tournament.id} tournamentId={tournament.id} /></TabsContent>
           <TabsContent value="players">
             <PlayersTab tournamentId={tournament.id} onScheduleMatch={handleScheduleForPlayer} />
           </TabsContent>

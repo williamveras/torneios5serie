@@ -1,0 +1,11 @@
+[Unit]
+Description=Send tournament announcements
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/torneios-supabase/announcement_notifier.py
+TimeoutStartSec=15min
+Nice=15
+UMask=0077
+NoNewPrivileges=true

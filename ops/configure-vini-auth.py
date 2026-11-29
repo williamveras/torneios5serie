@@ -5,6 +5,7 @@ The generated Compose file contains secrets and stays outside Git, mode 0600.
 """
 import json, subprocess, shutil
 from pathlib import Path
+from auth_language_templates import auth_environment
 
 def run(args,**kwargs):
     return subprocess.run(args,check=True,text=True,capture_output=True,**kwargs).stdout
@@ -17,6 +18,7 @@ env.update(GOTRUE_SITE_URL='https://torneios.vini10.com',
            GOTRUE_SMTP_SENDER_NAME='Torneios Tropa do Víni',
            GOTRUE_MAILER_SUBJECTS_RECOVERY='Redefinir sua senha — Torneios Tropa do Víni',
            GOTRUE_MAILER_TEMPLATES_RECOVERY='https://torneios.vini10.com/auth-emails/recovery-vini.html')
+env.update(auth_environment('https://torneios.vini10.com','Torneios Tropa do Víni'))
 network=next(iter(info['NetworkSettings']['Networks']))
 config={'services':{'auth':{'image':info['Config']['Image'],'container_name':'torneios-vini-auth','restart':'unless-stopped',
         'environment':env,'ports':['127.0.0.1:19999:9999'],'networks':['backend'],

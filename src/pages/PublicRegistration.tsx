@@ -1,3 +1,5 @@
+import CommunicationLanguage from "@/components/public/CommunicationLanguage";
+import type { PublicLanguage } from "@/lib/publicI18n";
 import RulesContent from "@/components/public/RulesContent";
 import { t as tr, usePublicLanguage, localeCode } from "@/lib/publicI18n";
 import { useEffect, useState } from "react";
@@ -33,6 +35,9 @@ export default function PublicRegistration() {
     const [submitting, setSubmitting] = useState(false);
     const [done, setDone] = useState(false);
     // Individual fields
+    const [commLanguage, setCommLanguage] = useState<PublicLanguage | null>(null);
+    const [p1Language, setP1Language] = useState<PublicLanguage | null>(null);
+    const [p2Language, setP2Language] = useState<PublicLanguage | null>(null);
     const [nome, setNome] = useState("");
     const [nick, setNick] = useState("");
     const [email, setEmail] = useState("");
@@ -129,7 +134,7 @@ export default function PublicRegistration() {
                 setSubmitting(false);
                 return;
             }
-            const res = await (supabase as any).rpc("register_team_via_token", {
+            const res = await (supabase as any).rpc("register_team_with_language", {
                 _token: token,
                 _team_name: teamName.trim() || null,
                 _p1_nome: p1Nome.trim(),
@@ -144,6 +149,8 @@ export default function PublicRegistration() {
                 _comentario: comentario.trim() || null,
                 _p1_is_captain: captain === 1,
                 _p2_is_captain: captain === 2,
+                _p1_language: p1Language ?? language,
+                _p2_language: p2Language ?? language,
             });
             err = res.error;
         }
@@ -173,9 +180,10 @@ export default function PublicRegistration() {
                 setSubmitting(false);
                 return;
             }
-            const res = await (supabase as any).rpc("register_player_via_token", {
+            const res = await (supabase as any).rpc("register_player_with_language", {
                 _token: token,
                 _nome_completo: nome.trim(),
+                _language: commLanguage ?? language,
                 _nick_playroom: nick.trim() || null,
                 _email: email.trim(),
                 _whatsapp: whats.trim() || null,
@@ -299,6 +307,7 @@ export default function PublicRegistration() {
                       <Label htmlFor="p1Whats">{tr("WhatsApp *")}</Label>
                       <Input id="p1Whats" value={p1Whats} onChange={(e) => setP1Whats(e.target.value)} required maxLength={50}/>
                     </div>
+                    <CommunicationLanguage id="p1-language" value={p1Language ?? language} onChange={setP1Language} />
                     <Button type="button" size="sm" variant={captain === 1 ? "default" : "outline"} onClick={() => setCaptain(1)} className="w-full">
                       <Crown className="h-3.5 w-3.5 mr-1"/>
                       {captain === 1 ? tr("Capit\u00E3o da equipe") : tr("Definir como capit\u00E3o")}
@@ -323,6 +332,7 @@ export default function PublicRegistration() {
                       <Label htmlFor="p2Whats">{tr("WhatsApp *")}</Label>
                       <Input id="p2Whats" value={p2Whats} onChange={(e) => setP2Whats(e.target.value)} required maxLength={50}/>
                     </div>
+                    <CommunicationLanguage id="p2-language" value={p2Language ?? language} onChange={setP2Language} />
                     <Button type="button" size="sm" variant={captain === 2 ? "default" : "outline"} onClick={() => setCaptain(2)} className="w-full">
                       <Crown className="h-3.5 w-3.5 mr-1"/>
                       {captain === 2 ? tr("Capit\u00E3o da equipe") : tr("Definir como capit\u00E3o")}
@@ -348,6 +358,7 @@ export default function PublicRegistration() {
                   </div>
                 </>)}
 
+              {!isDuplas && <CommunicationLanguage id="communication-language" value={commLanguage ?? language} onChange={setCommLanguage} />}
               <div className="space-y-2">
                 <Label>{tr("Prefer\u00EAncia de hor\u00E1rios *")}</Label>
                 <div className="grid grid-cols-2 gap-2">

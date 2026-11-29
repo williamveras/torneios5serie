@@ -48,8 +48,11 @@ it("switches language without losing entered registration details", async () => 
   act(() => setPublicLanguage("en"));
   expect(screen.getByLabelText(/Full name/)).toHaveValue("Ana Silva");
   expect(screen.getByRole("button", { name: "Submit registration" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Preferred language for communications")).toHaveValue("en");
+  fireEvent.change(screen.getByLabelText("Preferred language for communications"), { target: { value: "es" } });
   act(() => setPublicLanguage("fr"));
   expect(screen.getByLabelText(/Nom complet/)).toHaveValue("Ana Silva");
+  expect(screen.getByLabelText("Langue préférée pour les communications")).toHaveValue("es");
   act(() => setPublicLanguage("it"));
   expect(screen.getByLabelText("Nome completo *")).toHaveValue("Ana Silva");
   expect(screen.getByRole("button", { name: "Invia iscrizione" })).toBeInTheDocument();

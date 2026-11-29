@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import EmailLanguage from "./pages/EmailLanguage";
 import Home from "./pages/Home";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -29,6 +30,7 @@ const App = () => (
           <Route path="/admin" element={<Index />} />
           <Route path="/account-approvals" element={<AccountApprovals />} />
           <Route path="/organization-invite" element={<OrganizationInvite />} />
+          <Route path="/email-language" element={<EmailLanguage />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/p/:tournamentId" element={<PublicTournament />} />

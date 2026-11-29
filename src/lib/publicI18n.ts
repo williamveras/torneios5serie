@@ -14,7 +14,7 @@ try {
     if (valid(shared)) localStorage.setItem("tournament-language", shared);
   }
 } catch { /* Storage may be unavailable in private browsers. */ }
-export const isPublicPath = (path: string) => path === "/" || path.startsWith("/p/") || path.startsWith("/inscricao/");
+export const isPublicPath = (path: string) => path === "/" || path === "/email-language" || path.startsWith("/p/") || path.startsWith("/inscricao/");
 export const publicLanguage = (): PublicLanguage => typeof window !== "undefined" && isPublicPath(window.location.pathname) ? selected : "pt";
 export function setPublicLanguage(language: PublicLanguage) {
   if (!valid(language)) return;

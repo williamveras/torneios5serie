@@ -278,7 +278,15 @@
     "Classificado": "Qualified",
     "Eliminado": "Eliminated",
     "{0} de {1} mesas finalizadas": "{0} of {1} tables completed",
-    "Classificação parcial — {0}": "Provisional standings — {0}"
+    "Classificação parcial — {0}": "Provisional standings — {0}",
+    "Idioma de preferência para comunicações": "Preferred language for communications",
+    "Idioma dos e-mails": "Email language",
+    "Esta preferência vale para os próximos e-mails enviados a este endereço pelos nossos sites de torneios. Não é necessário fazer login.": "This preference applies to future emails sent to this address by our tournament sites. No sign-in is required.",
+    "Este link é inválido ou expirou. Use o link de um e-mail recente enviado pelo sistema.": "This link is invalid or has expired. Use the link in a recent email from the system.",
+    "Salvar preferência": "Save preference",
+    "Preferência salva. Os próximos e-mails serão enviados no idioma escolhido.": "Preference saved. Future emails will be sent in your chosen language.",
+    "Não foi possível salvar. Tente novamente ou use o link de um e-mail recente.": "Could not save. Try again or use the link in a recent email.",
+    "As comunicações no grupo de WhatsApp e durante as partidas continuarão em português.": "Communications in the WhatsApp group and during matches will remain in Portuguese."
   },
   "es": {
     " (rodada atual)": " (ronda actual)",
@@ -559,7 +567,15 @@
     "Classificado": "Clasificado",
     "Eliminado": "Eliminado",
     "{0} de {1} mesas finalizadas": "{0} de {1} mesas finalizadas",
-    "Classificação parcial — {0}": "Clasificación provisional — {0}"
+    "Classificação parcial — {0}": "Clasificación provisional — {0}",
+    "Idioma de preferência para comunicações": "Idioma preferido para las comunicaciones",
+    "Idioma dos e-mails": "Idioma de los correos",
+    "Esta preferência vale para os próximos e-mails enviados a este endereço pelos nossos sites de torneios. Não é necessário fazer login.": "Esta preferencia se aplica a los próximos correos enviados a esta dirección por nuestros sitios de torneos. No es necesario iniciar sesión.",
+    "Este link é inválido ou expirou. Use o link de um e-mail recente enviado pelo sistema.": "Este enlace no es válido o ha caducado. Usa el enlace de un correo reciente del sistema.",
+    "Salvar preferência": "Guardar preferencia",
+    "Preferência salva. Os próximos e-mails serão enviados no idioma escolhido.": "Preferencia guardada. Los próximos correos se enviarán en el idioma elegido.",
+    "Não foi possível salvar. Tente novamente ou use o link de um e-mail recente.": "No se pudo guardar. Inténtalo de nuevo o usa el enlace de un correo reciente.",
+    "As comunicações no grupo de WhatsApp e durante as partidas continuarão em português.": "Las comunicaciones en el grupo de WhatsApp y durante las partidas seguirán siendo en portugués."
   },
   "fr": {
     " (rodada atual)": " (tour actuel)",
@@ -840,7 +856,15 @@
     "Classificado": "Qualifié",
     "Eliminado": "Éliminé",
     "{0} de {1} mesas finalizadas": "{0} tables terminées sur {1}",
-    "Classificação parcial — {0}": "Classement provisoire — {0}"
+    "Classificação parcial — {0}": "Classement provisoire — {0}",
+    "Idioma de preferência para comunicações": "Langue préférée pour les communications",
+    "Idioma dos e-mails": "Langue des e-mails",
+    "Esta preferência vale para os próximos e-mails enviados a este endereço pelos nossos sites de torneios. Não é necessário fazer login.": "Cette préférence s’applique aux prochains e-mails envoyés à cette adresse par nos sites de tournois. Aucune connexion n’est nécessaire.",
+    "Este link é inválido ou expirou. Use o link de um e-mail recente enviado pelo sistema.": "Ce lien est invalide ou a expiré. Utilisez le lien d’un e-mail récent envoyé par le système.",
+    "Salvar preferência": "Enregistrer la préférence",
+    "Preferência salva. Os próximos e-mails serão enviados no idioma escolhido.": "Préférence enregistrée. Les prochains e-mails seront envoyés dans la langue choisie.",
+    "Não foi possível salvar. Tente novamente ou use o link de um e-mail recente.": "Impossible d’enregistrer. Réessayez ou utilisez le lien d’un e-mail récent.",
+    "As comunicações no grupo de WhatsApp e durante as partidas continuarão em português.": "Les communications dans le groupe WhatsApp et pendant les parties resteront en portugais."
   },
   "it": {
     " (rodada atual)": " (turno attuale)",
@@ -1121,6 +1145,14 @@
     "Classificado": "Qualificato",
     "Eliminado": "Eliminato",
     "{0} de {1} mesas finalizadas": "{0} tavoli conclusi su {1}",
-    "Classificação parcial — {0}": "Classifica provvisoria — {0}"
+    "Classificação parcial — {0}": "Classifica provvisoria — {0}",
+    "Idioma de preferência para comunicações": "Lingua preferita per le comunicazioni",
+    "Idioma dos e-mails": "Lingua delle e-mail",
+    "Esta preferência vale para os próximos e-mails enviados a este endereço pelos nossos sites de torneios. Não é necessário fazer login.": "Questa preferenza si applica alle prossime e-mail inviate a questo indirizzo dai nostri siti di tornei. Non è necessario accedere.",
+    "Este link é inválido ou expirou. Use o link de um e-mail recente enviado pelo sistema.": "Questo link non è valido o è scaduto. Usa il link in una recente e-mail del sistema.",
+    "Salvar preferência": "Salva preferenza",
+    "Preferência salva. Os próximos e-mails serão enviados no idioma escolhido.": "Preferenza salvata. Le prossime e-mail saranno inviate nella lingua scelta.",
+    "Não foi possível salvar. Tente novamente ou use o link de um e-mail recente.": "Impossibile salvare. Riprova o usa il link in una recente e-mail.",
+    "As comunicações no grupo de WhatsApp e durante as partidas continuarão em português.": "Le comunicazioni nel gruppo WhatsApp e durante le partite continueranno in portoghese."
   }
 }

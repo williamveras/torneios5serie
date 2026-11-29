@@ -5,17 +5,15 @@ from email.message import EmailMessage
 from pathlib import Path
 from email.utils import formataddr, parseaddr
 from approval_notifier import sql,BASE
+from communication_mail import context, message
 
 def compose(row,sender):
     base=row.get('public_base_url') or BASE
     if base not in ('https://torneios.vini10.com','https://torneios.amizadevip.com.br','https://torneios.5serie.net'):base=BASE
     sender=formataddr((row['organization_name'],parseaddr(sender)[1]))
     url=base+'/organization-invite?invite='+str(uuid.UUID(row['id']))
-    name=html.escape(row['organization_name']);role='Administrador' if row['role']=='admin' else 'Membro'
-    msg=EmailMessage();msg['From']=sender;msg['To']=row['email'];msg['Subject']='Convite para participar — '+row['organization_name']
+    msg=message('invite',row.get('communication') or {'language':'pt'},sender=sender,recipient=row['email'],base=base,brand=row['organization_name'],role=row['role'],url=url)
     msg['Message-ID']=f"<org-invite-{row['id']}@torneios.5serie.net>"
-    msg.set_content(f"Você foi convidado para a organização {row['organization_name']}, como {role}.\n\nAceite em: {url}\n\nO convite vale por sete dias. Entre com o mesmo e-mail que recebeu esta mensagem. Se ainda não tem conta, cadastre-se e aguarde a aprovação antes de aceitar. Se não reconhece este convite, ignore a mensagem.")
-    msg.add_alternative(f'<!doctype html><html lang="pt-BR"><body style="font-family:Arial,sans-serif;line-height:1.6"><h2>Convite para organização</h2><p>Você foi convidado para <strong>{name}</strong>, como <strong>{role}</strong>.</p><p><a href="{url}">Ver e aceitar convite</a></p><p>O convite vale por sete dias. Entre com o mesmo e-mail que recebeu esta mensagem. Se ainda não tem conta, cadastre-se e aguarde a aprovação antes de aceitar.</p><p>Se não reconhece este convite, ignore esta mensagem.</p></body></html>',subtype='html')
     return msg
 
 def main():
@@ -37,6 +35,7 @@ def main():
     for row in rows:
         identifier=str(uuid.UUID(row['id']))
         try:
+            row['communication']=context(row['email'])
             msg=compose(row,f"Torneios <{env['SMTP_ADMIN_EMAIL']}>")
             with smtplib.SMTP(env['SMTP_HOST'],int(env['SMTP_PORT']),timeout=30) as smtp:
                 smtp.starttls(context=ssl.create_default_context());smtp.login(env['SMTP_USER'],env['SMTP_PASS']);smtp.send_message(msg)

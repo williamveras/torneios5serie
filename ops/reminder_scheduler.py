@@ -15,6 +15,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
+from communication_mail import context, render, preference_url
+
 API = "http://127.0.0.1:18000/rest/v1"
 DEFAULT_BASE = "https://torneios.5serie.net"
 DEFAULT_ADDRESS = "comunicacoes@5serie.net"
@@ -49,13 +51,13 @@ def first(env, table, select, **filters):
 
 
 def recipients(env, player_id):
-    player = first(env, "players", "id,nome_completo,email,is_team", id=player_id)
+    player = first(env, "players", "id,nome_completo,email,is_team,communication_language", id=player_id)
     if not player:
         return []
     if not player["is_team"]:
-        return [(player["id"], player["nome_completo"], player["email"])] if player["email"] else []
-    members = request(env, "/team_members", {"select": "id,member_nome,member_email", "team_id": "eq." + player_id})
-    return [(m["id"], m["member_nome"], m["member_email"]) for m in members if m["member_email"]]
+        return [(player["id"], player["nome_completo"], player["email"],player["communication_language"])] if player["email"] else []
+    members = request(env, "/team_members", {"select": "id,member_nome,member_email,communication_language", "team_id": "eq." + player_id})
+    return [(m["id"], m["member_nome"], m["member_email"],m["communication_language"]) for m in members if m["member_email"]]
 
 
 def label(player):
@@ -90,12 +92,12 @@ def build_html(name, opponent, tournament, when, url, brand):
     </div></body></html>'''
 
 
-def send(smtp, key, address, brand, recipient, subject, body):
+def send(smtp, key, address, brand, recipient, subject, body, plain):
     message = EmailMessage()
     message["From"] = f"{brand} <{address}>"
     message["To"] = recipient
     message["Subject"] = subject
-    message.set_content("Sua partida começa em aproximadamente 3 horas. Consulte o torneio para os detalhes.")
+    message.set_content(plain)
     message.add_alternative(body, subtype="html")
     if not smtp:
         smtp = smtplib.SMTP("smtp.resend.com", 587, timeout=30)
@@ -132,19 +134,24 @@ def run(dry_run, minutes_before=180, window_minutes=10):
                 tournament = first(env, "tournaments", "id,nome,organization_id", id=sched["tournament_id"])
                 players = [first(env, "players", "id,nome_completo,nick_playroom", id=sched[k]) for k in ("player1_id", "player2_id")]
                 config = email_config(env, tournament)
-                when = sched["data_partida"][-2:] + "/" + sched["data_partida"][5:7] + "/" + sched["data_partida"][:4] + " às " + sched["horario"][:5]
+                when = sched["data_partida"][-2:] + "/" + sched["data_partida"][5:7] + "/" + sched["data_partida"][:4] + " " + sched["horario"][:5]
                 for side, other in ((players[0], players[1]), (players[1], players[0])):
                     if not side:
                         continue
-                    for player_id, name, address in recipients(env, side["id"]):
+                    for player_id, name, address, language in recipients(env, side["id"]):
                         if first(env, "match_reminders_sent", "id", schedule_id=sched["id"], player_id=player_id):
                             skipped += 1
                             continue
                         pending += 1
                         if dry_run:
                             continue
-                        body = build_html(name, label(other), (tournament or {}).get("nome") or "Torneio", when, config["base"].rstrip("/") + "/p/" + sched["tournament_id"], config["brand"])
-                        smtp = send(smtp, config.get("key", key), config["address"], config["brand"], address, "Sua partida começa em 3h — " + ((tournament or {}).get("nome") or ""), body)
+                        ctx=context(address,language)
+                        if ctx['language']=='en':
+                            when=sched['data_partida'][5:7]+'/'+sched['data_partida'][-2:]+'/'+sched['data_partida'][:4]+' '+sched['horario'][:5]
+                        else:
+                            when=sched['data_partida'][-2:]+'/'+sched['data_partida'][5:7]+'/'+sched['data_partida'][:4]+' '+sched['horario'][:5]
+                        subject,plain,body=render('reminder',ctx['language'],name=name,opponent=label(other),tournament=(tournament or {}).get('nome') or 'Torneio',when=when,url=config['base'].rstrip('/')+'/p/'+sched['tournament_id'],brand=config['brand'],preferences=preference_url(config['base'],ctx))
+                        smtp = send(smtp, config.get("key", key), config["address"], config["brand"], address, subject, body, plain)
                         request(env, "/match_reminders_sent", payload={"schedule_id": sched["id"], "player_id": player_id})
                         sent += 1
             except Exception as exc:

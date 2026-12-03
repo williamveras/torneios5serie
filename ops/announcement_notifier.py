@@ -40,7 +40,10 @@ def build_payload(row, ctx, translated):
 
 def deliver(payload, key, message_id):
     request = Request('https://api.resend.com/emails', data=json.dumps(payload).encode(), headers={
-        'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'Idempotency-Key': 'tournament-announcement/' + message_id,
+        'Authorization': 'Bearer ' + key,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': 'tournament-announcement/' + message_id,
+        'User-Agent': 'Torneios-Informes/1.0',
     })
     with urlopen(request, timeout=20) as response:
         if not json.load(response).get('id'):
@@ -91,7 +94,8 @@ def main():
             status = 'failed' if permanent or row['attempts'] >= 4 else 'pending'
             clear_payload = ', payload=NULL' if status == 'failed' else ''
             sql(f"UPDATE tournament_security.announcement_mail SET status='{status}', attempts=attempts+1, next_attempt=now()+interval '5 minutes'{clear_payload} WHERE id={identifier};")
-            print(f"Announcement recipient {row['id']}: {type(error).__name__} ({status})")
+            reason = f'HTTP {error.code}' if isinstance(error, HTTPError) else type(error).__name__
+            print(f"Announcement recipient {row['id']}: {reason} ({status})")
 
 if __name__ == '__main__':
     main()

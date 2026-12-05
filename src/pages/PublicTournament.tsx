@@ -203,10 +203,12 @@ export default function PublicTournament() {
     // Sorteio tab: mostra a fase pública ativa quando houver confrontos sorteados
     // ou um sorteio agendado pendente para ela.
     const drawFase = getActivePublicPhase(phaseStatuses, mainFases);
-    const hasMatchupsForDrawFase = matchups.some((m) => (m.fase || "Fase de Grupos") === drawFase && (m as any).published === true);
-    const hasPendingDraw = scheduledDraws.some((s) => s.fase === drawFase && s.status === "pending" && s.kind !== "grupos");
-    const showDrawTab = hasMatchupsForDrawFase || hasPendingDraw;
-    const drawTabLabel = tr("Sorteio dos confrontos - {0}", { "0": tr(drawFase) });
+    const drawFases = [...new Set([drawFase, "Disputa de 3º Lugar"])].filter((fase) =>
+        matchups.some((m) => (m.fase || "Fase de Grupos") === fase && m.published === true) ||
+        scheduledDraws.some((s) => s.fase === fase && s.status === "pending" && s.kind !== "grupos")
+    );
+    const showDrawTab = drawFases.length > 0;
+    const drawTabLabel = drawFases.length > 1 ? tr("Sorteio") : tr("Sorteio dos confrontos - {0}", { "0": tr(drawFases[0] ?? drawFase) });
     // Disposição dos grupos: só aparece em torneios COM Fase de Grupos
     const hasGroupsDefined = players.some((p) => p.grupo);
     const hasPendingGroupDraw = scheduledDraws.some((s) => s.status === "pending" && (s.kind === "grupos" || (!s.kind && s.fase === "Fase de Grupos")));
@@ -296,7 +298,12 @@ export default function PublicTournament() {
                   <div className="flex justify-end mb-3">
                     <ViewModeToggle value={drawView} onChange={setDrawView}/>
                   </div>
-                  <PublicDraw matchups={matchups} players={players} fase={drawFase} scheduledDraws={scheduledDraws} viewMode={drawView} teamMembers={teamMembers}/>
+                  <div className="space-y-6">
+                    {drawFases.map((fase) => <section key={fase} className="space-y-2">
+                      {drawFases.length > 1 && <h2 className="font-semibold">{tr(fase)}</h2>}
+                      <PublicDraw matchups={matchups} players={players} fase={fase} scheduledDraws={scheduledDraws} viewMode={drawView} teamMembers={teamMembers}/>
+                    </section>)}
+                  </div>
                 </TabsContent>)}
               <TabsContent value="regulamento">
                 <PublicRegulamento tournamentId={tournament.id} regulamento={tournament.regulamento ?? null} resumo={tournament.regulamento_resumo}/>

@@ -81,7 +81,7 @@ export default function PublicSchedule({ translations, schedules, players, match
     // Inclui também a "Disputa de 3º Lugar" (fase lateral), para que apareça
     // junto com a Final na visualização pública.
     const SIDE_FASE_3RD = "Disputa de 3º Lugar";
-    const includeThirdPlace = !isGroup && matchups.some(m => (m.fase || "") === SIDE_FASE_3RD);
+    const includeThirdPlace = !isGroup && matchups.some(m => m.fase === SIDE_FASE_3RD && m.published);
     const mesaMap = useMemo(() => buildMesaMap(matchups as any, activeFase), [matchups, activeFase]);
     const mesaMap3rd = useMemo(() => buildMesaMap(matchups as any, SIDE_FASE_3RD), [matchups]);
     const publishedPairsByFase = useMemo(() => {
@@ -129,6 +129,8 @@ export default function PublicSchedule({ translations, schedules, players, match
             }
         }
         const filtered = items.filter(it => {
+            if (it.fase === SIDE_FASE_3RD)
+                return true;
             const d = it.schedule?.data_partida;
             if (!d)
                 return true;

@@ -485,7 +485,8 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
   // Show only the matchups of the currently selected/active fase, so when a fase
   // ends and focus shifts to the next one, the previous fase's confrontos are
   // automatically removed from view.
-  const sortedSavedFases = FASES.filter((f) => grouped[f] && f === fase);
+  const savedFasesToShow = fase === "Final" ? [fase, "Disputa de 3º Lugar"] : [fase];
+  const sortedSavedFases = savedFasesToShow.filter((f) => grouped[f]);
 
   const EXPORT_FIELDS: Array<{ key: string; label: string }> = [
     { key: "fase", label: "Fase" },

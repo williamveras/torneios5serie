@@ -696,6 +696,11 @@ export type Database = {
       }
     }
     Functions: {
+      list_schedule_drafts: { Args: { tid: string; phase: string }; Returns: Json }
+      write_schedule_draft: {
+        Args: { tid: string; phase: string; round_key: number; payload: Json; expected_version: string | null; owner: string }
+        Returns: string | null
+      }
       preview_match_schedule: {
         Args: { tid: string; phase: string; round_number: number | null; start_date: string; daily_limit: number }
         Returns: Json

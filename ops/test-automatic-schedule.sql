@@ -132,5 +132,30 @@ SELECT pg_temp.check_true((SELECT status='done' FROM scheduled_draws WHERE id='5
 SELECT pg_temp.check_true((SELECT count(*)=1 FROM match_schedule WHERE tournament_id='30000000-0000-0000-0000-000000000002'),'Actual scheduled draw did not create its calendar');
 SELECT pg_temp.check_true(NOT has_function_privilege('anon','public.preview_match_schedule(uuid,text,integer,date,integer)','EXECUTE'),'Anonymous preview allowed');
 SELECT pg_temp.check_true(NOT has_function_privilege('authenticated','tournament_security.apply_match_schedule(uuid,text,integer,date,integer,text,jsonb)','EXECUTE'),'Private executor exposed');
+DO $$
+DECLARE tid constant uuid:='30000000-0000-0000-0000-000000000001';
+ first_user constant uuid:='10000000-0000-0000-0000-000000000001';
+ second_user constant uuid:='10000000-0000-0000-0000-000000000002';
+ payload jsonb:='{"options":{},"pendingIds":[],"edits":[]}'; v1 uuid; v2 uuid;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub',first_user::text,true);
+ v1:=public.write_schedule_draft(tid,'Final',0,payload,NULL,first_user);
+ v2:=public.write_schedule_draft(tid,'Final',0,payload,v1,first_user);
+ PERFORM public.write_schedule_draft(tid,'Final',1,payload,NULL,first_user);
+ PERFORM pg_temp.check_true(v1 IS DISTINCT FROM v2 AND jsonb_array_length(public.list_schedule_drafts(tid,'Final')->'drafts')=2,'Draft revision or round scope incorrect');
+ BEGIN
+  PERFORM public.write_schedule_draft(tid,'Final',0,NULL,v1,first_user);
+  RAISE EXCEPTION 'Stale draft discarded';
+ EXCEPTION WHEN SQLSTATE 'P0430' THEN NULL; END;
+ PERFORM set_config('request.jwt.claim.sub',second_user::text,true);
+ PERFORM pg_temp.check_true(public.list_schedule_drafts(tid,'Final')->'drafts'='[]'::jsonb,'Another administrator saw a private draft');
+ BEGIN
+  PERFORM public.write_schedule_draft(tid,'Final',0,payload,NULL,first_user);
+  RAISE EXCEPTION 'Accepted a mismatched account';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Sem permissão.' THEN RAISE; END IF; END;
+ PERFORM set_config('request.jwt.claim.sub',first_user::text,true);
+ PERFORM public.write_schedule_draft(tid,'Final',0,NULL,v2,first_user);
+ PERFORM pg_temp.check_true(jsonb_array_length(public.list_schedule_drafts(tid,'Final')->'drafts')=1,'Discard affected a different round');
+END $$;
 ROLLBACK;
 SELECT 'Automatic scheduling checks passed';

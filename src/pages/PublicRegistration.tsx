@@ -1,3 +1,4 @@
+import { BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import CommunicationLanguage from "@/components/public/CommunicationLanguage";
 import type { PublicLanguage } from "@/lib/publicI18n";
 import RulesContent from "@/components/public/RulesContent";
@@ -262,7 +263,7 @@ export default function PublicRegistration() {
               {isDuplas
             ? tr("Preencha os dados dos dois jogadores da dupla.") : tr("Preencha os dados abaixo para se inscrever no torneio.")}
               <br />
-              <span className="text-xs">{tr("Inscri\u00E7\u00F5es abertas at\u00E9 ")}{new Date(link!.expires_at).toLocaleString(localeCode())}.
+              <span className="text-xs">{tr("Inscri\u00E7\u00F5es abertas at\u00E9 ")}{new Date(link!.expires_at).toLocaleString(localeCode(), { timeZone: BRASILIA_TIME_ZONE })}.
               </span>
             </CardDescription>
           </CardHeader>

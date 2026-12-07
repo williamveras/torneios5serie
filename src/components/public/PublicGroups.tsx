@@ -1,3 +1,4 @@
+import { BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import PendingDrawRoster from "./PendingDrawRoster";
 import { t as tr, usePublicLanguage, localeCode } from "@/lib/publicI18n";
 import { useMemo } from "react";
@@ -78,9 +79,9 @@ export default function PublicGroups({ players, teamMembers = {}, scheduledDraws
             <p className="text-lg font-semibold">{tr("Sorteio dos grupos agendado")}</p>
             <p className="text-muted-foreground">{tr("A distribui\u00E7\u00E3o dos grupos ser\u00E1 sorteada automaticamente pelo sistema em:")}</p>
             <p className="text-xl font-semibold">
-              {dt.toLocaleDateString(localeCode(), { day: "2-digit", month: "long", year: "numeric" })}
+              {dt.toLocaleDateString(localeCode(), { day: "2-digit", month: "long", year: "numeric", timeZone: BRASILIA_TIME_ZONE })}
               {tr(" \u00E0s ")}
-              {dt.toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" })}
+              {dt.toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit", timeZone: BRASILIA_TIME_ZONE, timeZoneName: "short" })}
             </p>
             <p className="text-xs text-muted-foreground pt-2">{tr("Volte nesta p\u00E1gina ap\u00F3s o hor\u00E1rio para ver a disposi\u00E7\u00E3o dos grupos.")}</p>
             <PendingDrawRoster drawId={pending.id}/>

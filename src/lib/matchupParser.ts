@@ -1,3 +1,4 @@
+import { brasiliaDate } from "@/lib/brasiliaTime";
 // Parser for raw text describing matchups + schedules.
 // Extracts grupo, players, optional date+time or observation per match.
 
@@ -117,7 +118,7 @@ function parseDateTimeLine(line: string): { data?: string; horario?: string } {
   if (dateMatch) {
     const day = parseInt(dateMatch[1], 10);
     const month = parseInt(dateMatch[2], 10);
-    let year = dateMatch[3] ? parseInt(dateMatch[3], 10) : new Date().getFullYear();
+    let year = dateMatch[3] ? parseInt(dateMatch[3], 10) : Number(brasiliaDate().slice(0, 4));
     if (year < 100) year += 2000;
     if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
       const d = new Date(year, month - 1, day);

@@ -1,3 +1,4 @@
+import { brasiliaDate, brasiliaDateTime, BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -53,10 +54,12 @@ export default function RegistrationLinkTab({ tournamentId }: Props) {
       toast.error("Informe a data de expiração");
       return;
     }
+    const expiresAt = brasiliaDateTime(expiresDate, expiresTime || "23:59:59");
+    if (!expiresAt || expiresAt.getTime() <= Date.now()) {
+      toast.error("Informe uma data e um horário de expiração futuros, no horário de Brasília.");
+      return;
+    }
     setCreating(true);
-    // se horário informado, usa ele; senão, 23:59:59 do dia escolhido (local)
-    const timePart = expiresTime ? `${expiresTime}:00` : "23:59:59";
-    const expiresAt = new Date(`${expiresDate}T${timePart}`);
     const token = genToken();
     const { data: { user } } = await supabase.auth.getUser();
     const { error } = await supabase.from("registration_links").insert({
@@ -131,7 +134,7 @@ export default function RegistrationLinkTab({ tournamentId }: Props) {
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-mono truncate">{url}</div>
                     <div className="text-xs text-muted-foreground mt-1">
-                      Expira em {new Date(l.expires_at).toLocaleString("pt-BR")}
+                      Expira em {new Date(l.expires_at).toLocaleString("pt-BR", { timeZone: BRASILIA_TIME_ZONE })}
                     </div>
                   </div>
                   <Badge variant={active ? "default" : "secondary"}>
@@ -167,11 +170,11 @@ export default function RegistrationLinkTab({ tournamentId }: Props) {
                   type="date"
                   value={expiresDate}
                   onChange={(e) => setExpiresDate(e.target.value)}
-                  min={new Date().toISOString().split("T")[0]}
+                  min={brasiliaDate()}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="expires-time">Horário (opcional)</Label>
+                <Label htmlFor="expires-time">Horário de Brasília (opcional)</Label>
                 <Input
                   id="expires-time"
                   type="time"

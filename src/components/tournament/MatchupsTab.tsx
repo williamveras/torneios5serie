@@ -1,3 +1,4 @@
+import { brasiliaDateTime, BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import AutomaticSchedule, { ScheduleOptionsFields, validScheduleOptions } from "./AutomaticSchedule";
 import { useEffect, useMemo, useState } from "react";
 import { getPlayerDisplayName, getPlayerNickForStandings } from "@/lib/playerDisplay";
@@ -232,11 +233,11 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
       return;
     }
     // Draw and game dates always use Brasília, regardless of the administrator browser.
-    const when = new Date(`${drawDate}T${drawTime}:00-03:00`);
+    const when = brasiliaDateTime(drawDate, drawTime);
     if (autoScheduleDraw && (!validScheduleOptions(drawMatchOptions) || drawMatchOptions.startDate < drawDate)) {
       toast.error("Informe o limite diário e uma data inicial dos jogos igual ou posterior à data do sorteio."); return;
     }
-    if (isNaN(when.getTime())) {
+    if (!when) {
       toast.error("Data ou horário inválido.");
       return;
     }
@@ -770,7 +771,7 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
                 return (
                   <div key={s.id} className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-sm">
                     <span>
-                      <strong>{s.fase}</strong>{(s as any).rodada != null ? ` · Rodada ${(s as any).rodada}` : ""} — {s.mode === "geral" ? "Geral" : "Por grupo"} · {dt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })} às {dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" })}
+                      <strong>{s.fase}</strong>{(s as any).rodada != null ? ` · Rodada ${(s as any).rodada}` : ""} — {s.mode === "geral" ? "Geral" : "Por grupo"} · {dt.toLocaleDateString("pt-BR", { timeZone: BRASILIA_TIME_ZONE })} às {dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: BRASILIA_TIME_ZONE })}
                       {(s as any).match_start_date && <span className="block text-muted-foreground">Jogos a partir de {String((s as any).match_start_date).split("-").reverse().join("/")} · máximo de {(s as any).matches_per_day} por dia · Brasília</span>}
                       {s.status === "failed" && <span role="alert" className="block text-destructive mt-1">
                         Sorteio não realizado: {s.error_message || "Revise os dados e agende novamente."}

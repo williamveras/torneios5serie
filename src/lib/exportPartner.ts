@@ -1,3 +1,4 @@
+import { brasiliaDate } from "@/lib/brasiliaTime";
 // Exportação no formato do parceiro:
 // - TXT por rodada + "resultados gerais.txt" (Fase de Grupos)
 // - TXT por fase (eliminatórias)
@@ -270,7 +271,7 @@ const formatDate = (v: string | null | undefined): string => {
   if (iso) return `${iso[3].padStart(2, "0")}/${iso[2].padStart(2, "0")}/${iso[1]}`;
   const br = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/.exec(s);
   if (br) {
-    const y = br[3] ? (br[3].length === 2 ? "20" + br[3] : br[3]) : new Date().getFullYear();
+    const y = br[3] ? (br[3].length === 2 ? "20" + br[3] : br[3]) : Number(brasiliaDate().slice(0, 4));
     return `${br[1].padStart(2, "0")}/${br[2].padStart(2, "0")}/${y}`;
   }
   return s;

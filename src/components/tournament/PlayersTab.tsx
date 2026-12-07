@@ -1,3 +1,4 @@
+import { brasiliaDateTime, BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -136,10 +137,8 @@ export default function PlayersTab({ tournamentId, onScheduleMatch }: Props) {
     const size = parseInt(perGroup);
     if (!size || size < 2) { toast.error("Informe pelo menos 2 jogadores por grupo"); return; }
     if (!groupDrawDate || !groupDrawTime) { toast.error("Informe data e horário para o sorteio."); return; }
-    const [y, m, d] = groupDrawDate.split("-").map(Number);
-    const [hh, mm] = groupDrawTime.split(":").map(Number);
-    const when = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0);
-    if (isNaN(when.getTime())) { toast.error("Data ou horário inválido."); return; }
+    const when = brasiliaDateTime(groupDrawDate, groupDrawTime);
+    if (!when) { toast.error("Data ou horário inválido."); return; }
     if (when.getTime() <= Date.now()) { toast.error("O horário deve ser no futuro."); return; }
     setSchedulingGroupDraw(true);
     const { error } = await (supabase.from("scheduled_draws") as any).insert({
@@ -573,7 +572,7 @@ export default function PlayersTab({ tournamentId, onScheduleMatch }: Props) {
                   <Input id="group-draw-date" type="date" value={groupDrawDate} onChange={(e) => setGroupDrawDate(e.target.value)} className="w-40" />
                 </div>
                 <div>
-                  <Label htmlFor="group-draw-time" className="text-xs">Horário</Label>
+                  <Label htmlFor="group-draw-time" className="text-xs">Horário de Brasília</Label>
                   <Input id="group-draw-time" type="time" value={groupDrawTime} onChange={(e) => setGroupDrawTime(e.target.value)} className="w-32" />
                 </div>
                 <Button variant="secondary" size="sm" onClick={scheduleGroupDraw} disabled={schedulingGroupDraw}>
@@ -588,7 +587,7 @@ export default function PlayersTab({ tournamentId, onScheduleMatch }: Props) {
                     return (
                       <div key={s.id} className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-sm">
                         <span>
-                          {dt.toLocaleDateString("pt-BR")} às {dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                          {dt.toLocaleDateString("pt-BR", { timeZone: BRASILIA_TIME_ZONE })} às {dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: BRASILIA_TIME_ZONE })}
                           {s.per_group ? ` · ${s.per_group} por grupo` : ""}
                         </span>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => cancelGroupDraw(s.id)} aria-label="Cancelar">

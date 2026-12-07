@@ -1,3 +1,4 @@
+import { brasiliaDate } from "@/lib/brasiliaTime";
 import type { Translation } from "./TranslatedText";
 import { standardScheduleNote } from "@/lib/standardScheduleNote";
 import { t as tr, usePublicLanguage, localeCode } from "@/lib/publicI18n";
@@ -53,13 +54,6 @@ const noWrapText = "public-nowrap";
 const scrollLine = "public-scroll-line";
 const compactCardPadding = "p-3 min-[360px]:p-4";
 const keepTogether = (text: string | number) => String(text).replace(/ /g, "\u00A0").replace(/-/g, "\u2011");
-const todaySaoPauloISO = () => {
-    const fmt = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Sao_Paulo",
-        year: "numeric", month: "2-digit", day: "2-digit",
-    });
-    return fmt.format(new Date());
-};
 export default function PublicSchedule({ translations, schedules, players, matchups, results = [], phaseStatuses = [], numeroRodadas = null, viewMode = "list", mainFases = null }: Props) {
     usePublicLanguage();
     const note = (schedule?: Schedule) => {
@@ -105,7 +99,7 @@ export default function PublicSchedule({ translations, schedules, players, match
                 player2_id: string;
                 schedule: Schedule | null;
             }>;
-        const today = todaySaoPauloISO();
+        const today = brasiliaDate();
         const fasesToShow = [activeFase, ...(includeThirdPlace && activeFase !== SIDE_FASE_3RD ? [SIDE_FASE_3RD] : [])];
         const items: Array<{
             mesa: number;
@@ -160,7 +154,7 @@ export default function PublicSchedule({ translations, schedules, players, match
         }
         return m;
     }, [matchups]);
-    const today = todaySaoPauloISO();
+    const today = brasiliaDate();
     const NO_DATE_KEY = "__sem_data__";
     const resolveRound = (s: Schedule): number | null => {
         if (s.rodada != null)

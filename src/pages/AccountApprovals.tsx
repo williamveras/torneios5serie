@@ -1,3 +1,4 @@
+import { BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import { useState } from "react";
 import { Navigate, Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -41,7 +42,7 @@ export default function AccountApprovals() {
     {requests.isPending && <p>Carregando solicitações...</p>}
     {requests.data?.filter(r=>r.status==='pending').length===0 && <p>Nenhuma solicitação pendente.</p>}
     {requests.data?.map(row=><section key={row.user_id} className={`border rounded-lg p-4 space-y-2 ${params.get('request')===row.user_id?'border-primary bg-primary/5':''}`}>
-      <h2 className="font-semibold">{row.nome||row.email}</h2><p>{row.email}</p><p>Solicitada em {new Date(row.created_at).toLocaleString('pt-BR')}</p>
+      <h2 className="font-semibold">{row.nome||row.email}</h2><p>{row.email}</p><p>Solicitada em {new Date(row.created_at).toLocaleString('pt-BR', { timeZone: BRASILIA_TIME_ZONE })}</p>
       <p>Situação: {row.status==='pending'?'Pendente':row.status==='approved'?'Aprovada':'Recusada'}</p>
       <p>Organização de origem: {row.organization_name || 'Não identificada'}</p>
       {row.status==='pending' && row.organization_id && row.can_add_member && <Button disabled={saving} onClick={()=>{setDecisionError(null);setConfirm({row,decision:'approved',addMember:true});}}>Aprovar e adicionar como membro</Button>}

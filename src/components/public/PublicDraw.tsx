@@ -1,3 +1,4 @@
+import { BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import PendingDrawRoster from "./PendingDrawRoster";
 import { t as tr, usePublicLanguage, localeCode } from "@/lib/publicI18n";
 import { useMemo } from "react";
@@ -89,9 +90,9 @@ export default function PublicDraw({ matchups, players, fase, scheduledDraws = [
             <p className="text-lg font-semibold">{tr("Sorteio agendado")}</p>
             <p className="text-muted-foreground">{tr("O sorteio da ")}<strong>{tr(fase)}</strong>{tr(" ser\u00E1 realizado automaticamente pelo sistema em:")}</p>
             <p className="text-xl font-semibold">
-              {dt.toLocaleDateString(localeCode(), { day: "2-digit", month: "long", year: "numeric" })}
+              {dt.toLocaleDateString(localeCode(), { day: "2-digit", month: "long", year: "numeric", timeZone: BRASILIA_TIME_ZONE })}
               {tr(" \u00E0s ")}
-              {dt.toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit" })}
+              {dt.toLocaleTimeString(localeCode(), { hour: "2-digit", minute: "2-digit", timeZone: BRASILIA_TIME_ZONE, timeZoneName: "short" })}
             </p>
             <p className="text-xs text-muted-foreground pt-2">{tr("Volte nesta p\u00E1gina ap\u00F3s o hor\u00E1rio para ver os confrontos sorteados.")}</p>
             <PendingDrawRoster drawId={pending.id}/>

@@ -1,3 +1,4 @@
+import { brasiliaDate } from "@/lib/brasiliaTime";
 import { useState, useEffect } from "react";
 import { ScheduleTranslationReview } from "./TranslationReview";
 import { getPlayerDisplayName } from "@/lib/playerDisplay";
@@ -34,7 +35,7 @@ function parseDateInput(input: string): string | null {
     year = parseInt(match[3], 10);
     if (year < 100) year += 2000;
   } else {
-    year = new Date().getFullYear();
+    year = Number(brasiliaDate().slice(0, 4));
   }
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   const d = new Date(year, month - 1, day);
@@ -44,7 +45,7 @@ function parseDateInput(input: string): string | null {
 
 function isoToDDMM(iso: string): string {
   const d = parseISO(iso);
-  const currentYear = new Date().getFullYear();
+  const currentYear = Number(brasiliaDate().slice(0, 4));
   const dd = format(d, "dd/MM");
   return d.getFullYear() === currentYear ? dd : format(d, "dd/MM/yyyy");
 }
@@ -612,7 +613,7 @@ export default function ScheduleTab({ tournamentId, prefillPlayerId, prefillPlay
               />
             </div>
             <div>
-              <Label htmlFor="schedule-time">Horário</Label>
+              <Label htmlFor="schedule-time">Horário de Brasília</Label>
               <Input id="schedule-time" type="time" value={horario} onChange={(e) => setHorario(e.target.value)} />
             </div>
           </div>
@@ -917,7 +918,7 @@ export default function ScheduleTab({ tournamentId, prefillPlayerId, prefillPlay
                 />
               </div>
               <div>
-                <Label htmlFor="edit-schedule-time">Horário</Label>
+                <Label htmlFor="edit-schedule-time">Horário de Brasília</Label>
                 <Input id="edit-schedule-time" type="time" value={editHorario} onChange={(e) => setEditHorario(e.target.value)} />
               </div>
             </div>

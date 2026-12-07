@@ -67,4 +67,22 @@ describe("automatic match scheduling preview", () => {
     expect(saved).not.toHaveBeenCalled();
     expect(mocks.success).not.toHaveBeenCalled();
   });
+  it("warns below half the daily maximum and updates the warning after an edit", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: {
+      ...plan,
+      daily_counts: [{ data_partida: "2099-01-04", total: 1 }],
+    }, error: null }).mockResolvedValueOnce({ data: 1, error: null });
+    const saved = vi.fn();
+    render(<AutomaticSchedule tournamentId="t1" phase="Final" rounds={[]} onSaved={saved} />);
+    fireEvent.change(screen.getByLabelText("Data inicial dos jogos"), { target: { value: "2099-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gerar prévia dos horários" }));
+    expect(await screen.findByText(/03\/01\/2099 terá 1 jogo/)).toBeInTheDocument();
+    expect(screen.getByText(/04\/01\/2099 terá 1 jogo/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Data do jogo"), { target: { value: "2099-01-04" } });
+    expect(screen.queryByText("Dias com menos da metade do máximo de jogos")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Data do jogo"), { target: { value: "2099-01-03" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar todos os horários" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(mocks.rpc.mock.lastCall?.[1]).not.toHaveProperty("allow_limit_override");
+  });
 });

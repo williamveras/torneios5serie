@@ -24,7 +24,7 @@ type SlotCount = DayCount & { horario: string };
 type Plan = { token: string; rows: Row[]; preserved: number; finished: number; daily_counts?: DayCount[]; slot_counts?: SlotCount[] };
 const reasons: Record<string, string> = { compativel: "Preferências compatíveis", meio_termo: "Meio-termo entre preferências", fim_de_semana: "Fim de semana: manhã e noite sem preferência em comum", sem_preferencia: "Preferência não informada" };
 
-function capacityWarnings(plan: Plan, dailyLimit: number) {
+function capacityWarnings(plan: Plan, dailyLimit: number, startDate: string) {
   const days = new Map((plan.daily_counts ?? []).map(row => [row.data_partida, row.total]));
   const slots = new Map((plan.slot_counts ?? []).map(row => [`${row.data_partida} ${row.horario}`, row.total]));
   const changedDays = new Set<string>();
@@ -38,7 +38,7 @@ function capacityWarnings(plan: Plan, dailyLimit: number) {
     changedSlots.add(slot);
   }
   const dateLabel = (date: string) => date.split("-").reverse().join("/");
-  return [
+  const overLimit = [
     ...[...changedDays].sort().flatMap(date => {
       const total = days.get(date)!;
       return total > dailyLimit ? [`${dateLabel(date)} terá ${total} jogos (máximo de ${dailyLimit} por dia).`] : [];
@@ -49,6 +49,11 @@ function capacityWarnings(plan: Plan, dailyLimit: number) {
       return total > 2 ? [`${dateLabel(date)} às ${time} terá ${total} jogos (máximo de 2 no mesmo horário).`] : [];
     }),
   ];
+  const lightDays = [...days]
+    .filter(([date, total]) => date >= startDate && total > 0 && total * 2 < dailyLimit)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, total]) => `${dateLabel(date)} terá ${total} ${total === 1 ? "jogo" : "jogos"} (máximo de ${dailyLimit} por dia).`);
+  return { overLimit, lightDays };
 }
 
 export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved }: { tournamentId: string; phase: string; rounds: number[]; onSaved: () => void }) {
@@ -58,7 +63,9 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
   const [busy, setBusy] = useState(false);
   const [confirmLimits, setConfirmLimits] = useState(false);
   const args = { tid: tournamentId, phase, round_number: round === "all" ? null : Number(round), start_date: options.startDate, daily_limit: Number(options.dailyLimit) };
-  const warnings = plan ? capacityWarnings(plan, args.daily_limit) : [];
+  const { overLimit, lightDays } = plan
+    ? capacityWarnings(plan, args.daily_limit, options.startDate)
+    : { overLimit: [], lightDays: [] };
   async function preview() {
     if (!validScheduleOptions(options)) { toast.error("Informe a data inicial e um limite entre 1 e 1000 jogos por dia."); return; }
     setBusy(true); setPlan(null);
@@ -71,7 +78,7 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
   }
   async function save(override = false) {
     if (!plan || busy) return;
-    if (warnings.length > 0 && !override) {
+    if (overLimit.length > 0 && !override) {
       setConfirmLimits(true);
       return;
     }
@@ -102,6 +109,12 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
       {plan && <section aria-live="polite" className="space-y-3">
         <h3 className="font-semibold">Prévia da programação</h3>
         <p>{plan.rows.length} jogos para agendar · {plan.preserved} com agendamento preservado · {plan.finished} com resultado ou desistência, não agendados.</p>
+        {lightDays.length > 0 && <div className="rounded-md border p-3 text-sm text-amber-700 dark:text-amber-300">
+          <h4 className="font-medium">Dias com menos da metade do máximo de jogos</h4>
+          <ul className="mt-1 list-disc pl-5">
+            {lightDays.map(day => <li key={day}>{day}</li>)}
+          </ul>
+        </div>}
         {plan.rows.map((r, i) => <div key={r.matchup_id} className="rounded-md border p-3 space-y-2">
           <h4 className="font-medium">{r.mesa ? `Mesa ${r.mesa} — ` : ""}{r.player1} × {r.player2}</h4>
           <p className="text-sm">{r.grupo}{r.rodada != null ? ` · Rodada ${r.rodada}` : ""}</p>
@@ -111,7 +124,7 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
             <div><Label htmlFor={`match-time-${r.matchup_id}`}>Horário de Brasília</Label><Input id={`match-time-${r.matchup_id}`} type="time" value={r.horario} disabled={busy} onChange={e => edit(i, "horario", e.target.value)} /></div>
           </div>
         </div>)}
-        {warnings.length > 0 && <p className="text-sm font-medium text-amber-700 dark:text-amber-300">A prévia ultrapassa os limites de agendamento. Revise os horários ou confirme a exceção ao salvar.</p>}
+        {overLimit.length > 0 && <p className="text-sm font-medium text-amber-700 dark:text-amber-300">A prévia ultrapassa os limites de agendamento. Revise os horários ou confirme a exceção ao salvar.</p>}
         {plan.rows.length > 0 && <Button onClick={() => save()} disabled={busy}>{busy ? "Salvando..." : "Salvar todos os horários"}</Button>}
       </section>}
       <AlertDialog open={confirmLimits} onOpenChange={setConfirmLimits}>
@@ -121,7 +134,7 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
             <AlertDialogDescription>Confira os excessos da programação no horário de Brasília.</AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="max-h-60 list-disc overflow-auto pl-5 text-sm">
-            {warnings.map(warning => <li key={warning}>{warning}</li>)}
+            {overLimit.map(warning => <li key={warning}>{warning}</li>)}
           </ul>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar para editar</AlertDialogCancel>

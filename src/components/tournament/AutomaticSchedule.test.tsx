@@ -67,6 +67,26 @@ describe("automatic match scheduling preview", () => {
     expect(saved).not.toHaveBeenCalled();
     expect(mocks.success).not.toHaveBeenCalled();
   });
+  it("offers confirmation when updated server counts exceed a limit", async () => {
+    const warning = "03/01/2099: 4 jogos, 2 acima do limite diário de 2.";
+    mocks.rpc.mockResolvedValueOnce({ data: plan, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: "P0429", details: JSON.stringify([warning]) } })
+      .mockResolvedValueOnce({ data: 1, error: null });
+    const saved = vi.fn();
+    render(<AutomaticSchedule tournamentId="t1" phase="Final" rounds={[]} onSaved={saved} />);
+    fillOptions();
+    fireEvent.click(screen.getByRole("button", { name: "Gerar prévia dos horários" }));
+    fireEvent.change(await screen.findByLabelText("Horário de Brasília"), { target: { value: "17:35" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar todos os horários" }));
+    expect(await screen.findByText(warning)).toBeInTheDocument();
+    expect(saved).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar e salvar" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(mocks.rpc).toHaveBeenLastCalledWith("save_automatic_match_schedule", expect.objectContaining({
+      allow_limit_override: true,
+      edits: [{ matchup_id: "m1", data_partida: "2099-01-03", horario: "17:35" }],
+    }));
+  });
   it("warns below half the daily maximum and updates the warning after an edit", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: {
       ...plan,

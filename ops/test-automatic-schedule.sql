@@ -42,7 +42,8 @@ BEGIN
  BEGIN
   PERFORM public.save_automatic_match_schedule(tid,'Oitavas de Final',1,d,10,p2->>'token',edits);
   RAISE EXCEPTION 'Overlapping slot edits accepted without confirmation';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE '%limite de dois jogos%' THEN RAISE; END IF; END;
+ EXCEPTION WHEN SQLSTATE 'P0429' THEN
+  IF SQLERRM NOT LIKE '%3 acima do limite de 2 no mesmo horário%' THEN RAISE; END IF; END;
  BEGIN
   SELECT jsonb_agg(x||jsonb_build_object('data_partida',d,'horario','15:00')) INTO edits FROM jsonb_array_elements(p->'rows') x;
   n:=public.save_automatic_match_schedule(tid,'Oitavas de Final',1,d,2,p->>'token',edits,true);
@@ -62,7 +63,8 @@ BEGIN
  BEGIN
   PERFORM public.save_automatic_match_schedule(tid,'Oitavas de Final',1,d,2,p->>'token',edits);
   RAISE EXCEPTION 'Over-cap edits accepted';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'A programação ultrapassa%' THEN RAISE; END IF; END;
+ EXCEPTION WHEN SQLSTATE 'P0429' THEN
+  IF SQLERRM NOT LIKE '%3 acima do limite diário de 2%' THEN RAISE; END IF; END;
  PERFORM pg_temp.check_true(NOT EXISTS(SELECT 1 FROM match_schedule WHERE tournament_id=tid),'Partial batch survived failure');
  -- A changed preference does not invalidate explicit edits for the same pending matches.
  UPDATE players SET preferencia_horarios='Noite' WHERE id='40000000-0000-0000-0000-000000000008';

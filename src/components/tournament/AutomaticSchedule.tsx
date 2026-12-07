@@ -41,12 +41,12 @@ function capacityWarnings(plan: Plan, dailyLimit: number, startDate: string) {
   const overLimit = [
     ...[...changedDays].sort().flatMap(date => {
       const total = days.get(date)!;
-      return total > dailyLimit ? [`${dateLabel(date)} terá ${total} jogos (máximo de ${dailyLimit} por dia).`] : [];
+      return total > dailyLimit ? [`${dateLabel(date)} terá ${total} jogos, ${total - dailyLimit} acima do limite diário de ${dailyLimit}.`] : [];
     }),
     ...[...changedSlots].sort().flatMap(slot => {
       const total = slots.get(slot)!;
       const [date, time] = slot.split(" ");
-      return total > 2 ? [`${dateLabel(date)} às ${time} terá ${total} jogos (máximo de 2 no mesmo horário).`] : [];
+      return total > 2 ? [`${dateLabel(date)} às ${time} terá ${total} jogos, ${total - 2} acima do limite de 2 no mesmo horário.`] : [];
     }),
   ];
   const lightDays = [...days]
@@ -62,13 +62,15 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
   const [plan, setPlan] = useState<Plan | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmLimits, setConfirmLimits] = useState(false);
+  const [serverWarnings, setServerWarnings] = useState<string[]>([]);
   const args = { tid: tournamentId, phase, round_number: round === "all" ? null : Number(round), start_date: options.startDate, daily_limit: Number(options.dailyLimit) };
   const { overLimit, lightDays } = plan
     ? capacityWarnings(plan, args.daily_limit, options.startDate)
     : { overLimit: [], lightDays: [] };
+  const limitWarnings = serverWarnings.length > 0 ? serverWarnings : overLimit;
   async function preview() {
     if (!validScheduleOptions(options)) { toast.error("Informe a data inicial e um limite entre 1 e 1000 jogos por dia."); return; }
-    setBusy(true); setPlan(null);
+    setBusy(true); setPlan(null); setServerWarnings([]);
     try {
       const { data, error } = await supabase.rpc("preview_match_schedule", args);
       if (error) throw error;
@@ -78,7 +80,7 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
   }
   async function save(override = false) {
     if (!plan || busy) return;
-    if (overLimit.length > 0 && !override) {
+    if (limitWarnings.length > 0 && !override) {
       setConfirmLimits(true);
       return;
     }
@@ -86,13 +88,22 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
     setBusy(true);
     try {
       const { data, error } = await supabase.rpc("save_automatic_match_schedule", { ...args, expected_token: plan.token, edits: plan.rows.map(r => ({ matchup_id: r.matchup_id, data_partida: r.data_partida, horario: r.horario })), ...(override ? { allow_limit_override: true } : {}) });
+      if (error?.code === "P0429") {
+        const details: unknown = JSON.parse(error.details);
+        if (Array.isArray(details) && details.length > 0 && details.every(line => typeof line === "string")) {
+          setServerWarnings(details);
+          setConfirmLimits(true);
+          return;
+        }
+      }
       if (error) throw error;
       toast.success(`${data} partidas agendadas. Os horários já estão disponíveis para os confrontos publicados.`);
-      setPlan(null); onSaved();
+      setPlan(null); setServerWarnings([]); onSaved();
     } catch (error: any) { toast.error(error.message || "Não foi possível salvar a programação."); }
     finally { setBusy(false); }
   }
   function edit(index: number, field: "data_partida" | "horario", value: string) {
+    setServerWarnings([]);
     setPlan(p => p && ({ ...p, rows: p.rows.map((r, i) => i === index ? { ...r, [field]: value, edited: true } : r) }));
   }
   return <Card>
@@ -100,8 +111,8 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
     <CardContent className="space-y-4">
       <p className="text-sm">Fase: <strong>{phase}</strong>. Todos os horários são de Brasília. As preferências orientam a distribuição, mas não impedem o agendamento.</p>
       <fieldset disabled={busy} className="space-y-3">
-        <ScheduleOptionsFields prefix="automatic-matches" value={options} onChange={v => { setOptions(v); setPlan(null); }} />
-        {rounds.length > 0 && <div className="max-w-xs"><Label htmlFor="automatic-round">Rodada</Label><Select value={round} onValueChange={v => { setRound(v); setPlan(null); }}><SelectTrigger id="automatic-round"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as rodadas desta fase</SelectItem>{rounds.map(r => <SelectItem key={r} value={String(r)}>Rodada {r}</SelectItem>)}</SelectContent></Select></div>}
+        <ScheduleOptionsFields prefix="automatic-matches" value={options} onChange={v => { setOptions(v); setPlan(null); setServerWarnings([]); }} />
+        {rounds.length > 0 && <div className="max-w-xs"><Label htmlFor="automatic-round">Rodada</Label><Select value={round} onValueChange={v => { setRound(v); setPlan(null); setServerWarnings([]); }}><SelectTrigger id="automatic-round"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todas as rodadas desta fase</SelectItem>{rounds.map(r => <SelectItem key={r} value={String(r)}>Rodada {r}</SelectItem>)}</SelectContent></Select></div>}
         <p className="text-sm text-muted-foreground">De segunda a sexta, as sugestões começam às 15h. No fim de semana, podem começar às 10h. Quando um lado só pode de manhã e o outro só à noite, a sugestão fica para o fim de semana. A distribuição sugere até 2 jogos por horário e você pode editar a prévia.</p>
         <p className="text-sm text-muted-foreground">O limite vale para a fase e as rodadas selecionadas. Horários existentes são preservados e entram na contagem. Para evitar sobreposição, a distribuição automática reserva no máximo uma partida por participante por dia. Rodadas seguintes começam depois da programação da anterior.</p>
         <Button variant="secondary" onClick={preview}>{busy ? "Processando..." : "Gerar prévia dos horários"}</Button>
@@ -124,7 +135,7 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
             <div><Label htmlFor={`match-time-${r.matchup_id}`}>Horário de Brasília</Label><Input id={`match-time-${r.matchup_id}`} type="time" value={r.horario} disabled={busy} onChange={e => edit(i, "horario", e.target.value)} /></div>
           </div>
         </div>)}
-        {overLimit.length > 0 && <p className="text-sm font-medium text-amber-700 dark:text-amber-300">A prévia ultrapassa os limites de agendamento. Revise os horários ou confirme a exceção ao salvar.</p>}
+        {limitWarnings.length > 0 && <p className="text-sm font-medium text-amber-700 dark:text-amber-300">A prévia ultrapassa os limites de agendamento. Revise os horários ou confirme a exceção ao salvar.</p>}
         {plan.rows.length > 0 && <Button onClick={() => save()} disabled={busy}>{busy ? "Salvando..." : "Salvar todos os horários"}</Button>}
       </section>}
       <AlertDialog open={confirmLimits} onOpenChange={setConfirmLimits}>
@@ -134,7 +145,7 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
             <AlertDialogDescription>Confira os excessos da programação no horário de Brasília.</AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="max-h-60 list-disc overflow-auto pl-5 text-sm">
-            {overLimit.map(warning => <li key={warning}>{warning}</li>)}
+            {limitWarnings.map(warning => <li key={warning}>{warning}</li>)}
           </ul>
           <AlertDialogFooter>
             <AlertDialogCancel>Voltar para editar</AlertDialogCancel>

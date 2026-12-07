@@ -36,6 +36,25 @@ describe("automatic match scheduling preview", () => {
     fireEvent.change(screen.getByLabelText("Máximo de jogos por dia"), { target: { value: "3" } });
     expect(screen.queryByRole("button", { name: "Salvar todos os horários" })).not.toBeInTheDocument();
   });
+  it("counts preserved games and saves above either limit only after confirmation", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: {
+      ...plan,
+      daily_counts: [{ data_partida: "2099-01-04", total: 2 }],
+      slot_counts: [{ data_partida: "2099-01-04", horario: "15:00", total: 2 }],
+    }, error: null }).mockResolvedValueOnce({ data: 1, error: null });
+    render(<AutomaticSchedule tournamentId="t1" phase="Final" rounds={[]} onSaved={vi.fn()} />);
+    fillOptions();
+    fireEvent.click(screen.getByRole("button", { name: "Gerar prévia dos horários" }));
+    fireEvent.change(await screen.findByLabelText("Data do jogo"), { target: { value: "2099-01-04" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar todos os horários" }));
+    expect(screen.getByText(/04\/01\/2099 terá 3 jogos/)).toBeInTheDocument();
+    expect(screen.getByText(/04\/01\/2099 às 15:00 terá 3 jogos/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar para editar" }));
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar todos os horários" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar e salvar" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenLastCalledWith("save_automatic_match_schedule", expect.objectContaining({ allow_limit_override: true })));
+  });
   it("keeps the preview and reports a rejected save without claiming success", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: plan, error: null }).mockResolvedValueOnce({ data: null, error: { message: "Gere a prévia novamente." } });
     const saved = vi.fn();

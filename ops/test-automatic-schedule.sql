@@ -26,7 +26,7 @@ INSERT INTO matchups(tournament_id,fase,grupo,rodada,player1_id,player2_id,publi
  FROM (VALUES(1,2),(4,5),(6,7),(8,9),(10,11)) x(a,b);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',true);
 DO $$
-DECLARE tid uuid:='30000000-0000-0000-0000-000000000001'; d date:=(now() AT TIME ZONE 'America/Sao_Paulo')::date+2;
+DECLARE tid uuid:='30000000-0000-0000-0000-000000000001'; d date:=date_trunc('week',now() AT TIME ZONE 'America/Sao_Paulo')::date+7;
  p jsonb; p2 jsonb; edits jsonb; n int; mid uuid; snapshot jsonb;
 BEGIN
  p:=public.preview_match_schedule(tid,'Oitavas de Final',1,d,2);
@@ -34,7 +34,21 @@ BEGIN
  PERFORM pg_temp.check_true(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'rows') x GROUP BY x->>'data_partida' HAVING count(*)>2),'Daily cap exceeded');
  PERFORM pg_temp.check_true(EXISTS(SELECT 1 FROM jsonb_array_elements(p->'rows') x WHERE x->>'player1'='A' AND x->>'horario'='20:00' AND x->>'reason'='compativel'),'Must select common night preference');
  PERFORM pg_temp.check_true(EXISTS(SELECT 1 FROM jsonb_array_elements(p->'rows') x WHERE x->>'player1'='Nick 4' AND extract(isodow FROM (x->>'data_partida')::date) IN(6,7) AND x->>'reason'='fim_de_semana'),'Morning/night must prefer weekend');
- PERFORM pg_temp.check_true(EXISTS(SELECT 1 FROM jsonb_array_elements(p->'rows') x WHERE x->>'player1'='Nick 6' AND x->>'horario'='12:00'),'Morning/afternoon compromise');
+ PERFORM pg_temp.check_true(EXISTS(SELECT 1 FROM jsonb_array_elements(p->'rows') x WHERE x->>'player1'='Nick 6' AND x->>'horario'='15:00'),'Weekday morning/afternoon compromise');
+ p2:=public.preview_match_schedule(tid,'Oitavas de Final',1,d,10);
+ PERFORM pg_temp.check_true(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p2->'rows') x GROUP BY x->>'data_partida',x->>'horario' HAVING count(*)>2),'Slot cap exceeded');
+ PERFORM pg_temp.check_true(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p2->'rows') x WHERE extract(isodow FROM (x->>'data_partida')::date)<6 AND (x->>'horario')::time<time '15:00'),'Suggested weekday morning');
+ SELECT jsonb_agg(x||jsonb_build_object('data_partida',d,'horario','15:00')) INTO edits FROM jsonb_array_elements(p2->'rows') x;
+ BEGIN
+  PERFORM public.save_automatic_match_schedule(tid,'Oitavas de Final',1,d,10,p2->>'token',edits);
+  RAISE EXCEPTION 'Overlapping slot edits accepted without confirmation';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE '%limite de dois jogos%' THEN RAISE; END IF; END;
+ BEGIN
+  SELECT jsonb_agg(x||jsonb_build_object('data_partida',d,'horario','15:00')) INTO edits FROM jsonb_array_elements(p->'rows') x;
+  n:=public.save_automatic_match_schedule(tid,'Oitavas de Final',1,d,2,p->>'token',edits,true);
+  PERFORM pg_temp.check_true(n=5 AND (SELECT count(*) FROM match_schedule WHERE tournament_id=tid AND data_partida=d AND horario::time='15:00'::time)=5,'Confirmed overrides did not allow both limits');
+  RAISE SQLSTATE 'P1234' USING MESSAGE='Roll back confirmed edits';
+ EXCEPTION WHEN SQLSTATE 'P1234' THEN NULL; END;
  BEGIN
   PERFORM public.preview_match_schedule('30000000-0000-0000-0000-000000000002','Final',NULL,d,2);
   RAISE EXCEPTION 'Cross-organization preview accepted';

@@ -701,7 +701,7 @@ export type Database = {
         Returns: Json
       }
       save_automatic_match_schedule: {
-        Args: { tid: string; phase: string; round_number: number | null; start_date: string; daily_limit: number; expected_token: string; edits: Json }
+        Args: { tid: string; phase: string; round_number: number | null; start_date: string; daily_limit: number; expected_token: string; edits: Json; allow_limit_override?: boolean }
         Returns: number
       }
       can_access_tournament: { Args: { _t: string }; Returns: boolean }

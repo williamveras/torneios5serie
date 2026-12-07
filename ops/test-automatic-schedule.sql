@@ -64,13 +64,14 @@ BEGIN
   RAISE EXCEPTION 'Over-cap edits accepted';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'A programação ultrapassa%' THEN RAISE; END IF; END;
  PERFORM pg_temp.check_true(NOT EXISTS(SELECT 1 FROM match_schedule WHERE tournament_id=tid),'Partial batch survived failure');
- -- Change existing data between preview and save: reject stale preview.
+ -- A changed preference does not invalidate explicit edits for the same pending matches.
  UPDATE players SET preferencia_horarios='Noite' WHERE id='40000000-0000-0000-0000-000000000008';
+ p2:=public.preview_match_schedule(tid,'Oitavas de Final',1,d,2);
+ PERFORM pg_temp.check_true(p2->>'token' IS DISTINCT FROM p->>'token','Fixture did not change revision');
  BEGIN
-  PERFORM public.save_automatic_match_schedule(tid,'Oitavas de Final',1,d,2,p->>'token',p->'rows');
-  RAISE EXCEPTION 'Stale preview accepted';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'Os confrontos%' THEN RAISE; END IF; END;
- p:=public.preview_match_schedule(tid,'Oitavas de Final',1,d,2);
+  PERFORM public.save_automatic_match_schedule(tid,'Oitavas de Final',1,d,2,p->>'token',(p->'rows')-0);
+  RAISE EXCEPTION 'Incomplete stale edits accepted';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'A lista de jogos pendentes%' THEN RAISE; END IF; END;
  n:=public.save_automatic_match_schedule(tid,'Oitavas de Final',1,d,2,p->>'token',p->'rows');
  PERFORM pg_temp.check_true(n=5,'Batch did not save all five games');
  SELECT jsonb_agg(to_jsonb(s) ORDER BY id) INTO snapshot FROM match_schedule s WHERE tournament_id=tid;

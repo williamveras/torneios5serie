@@ -20,6 +20,38 @@ CENTRAL_SITE = "https://torneios.5serie.net"
 SUPABASE_RPC = "http://127.0.0.1:18000/rest/v1/rpc/"
 WPP_API = "http://127.0.0.1:21465/api/torneios-central/"
 QR_PATTERN = re.compile(r"data:image/png;base64,[A-Za-z0-9+/=]+")
+WHATSAPP_COPY = {
+    "pt": {
+        "reminder": "Lembrete de partida", "reschedule": "Partida realocada", "opponent": "Adversário",
+        "time": "Horário", "previous": "Horário anterior", "new": "Novo horário", "tbd": "a definir",
+        "zone": "Brasília", "at": " às ", "link": "Confira o confronto",
+        "footer": "Este número é usado apenas para enviar lembretes. As mensagens enviadas para este número não são visualizadas.",
+    },
+    "en": {
+        "reminder": "Match reminder", "reschedule": "Match rescheduled", "opponent": "Opponent",
+        "time": "Date and time", "previous": "Previous date and time", "new": "New date and time", "tbd": "to be confirmed",
+        "zone": "Brasília time", "at": " at ", "link": "View match",
+        "footer": "This number is only used to send reminders. Messages sent to this number are not monitored.",
+    },
+    "es": {
+        "reminder": "Recordatorio de partida", "reschedule": "Partida reprogramada", "opponent": "Rival",
+        "time": "Fecha y hora", "previous": "Fecha y hora anteriores", "new": "Nueva fecha y hora", "tbd": "por confirmar",
+        "zone": "hora de Brasilia", "at": " a las ", "link": "Ver partida",
+        "footer": "Este número solo se usa para enviar recordatorios. No se leen los mensajes enviados a este número.",
+    },
+    "fr": {
+        "reminder": "Rappel de match", "reschedule": "Match reprogrammé", "opponent": "Adversaire",
+        "time": "Date et heure", "previous": "Date et heure précédentes", "new": "Nouvelle date et heure", "tbd": "à confirmer",
+        "zone": "heure de Brasília", "at": " à ", "link": "Voir le match",
+        "footer": "Ce numéro sert uniquement à envoyer des rappels. Les messages envoyés à ce numéro ne sont pas lus.",
+    },
+    "it": {
+        "reminder": "Promemoria della partita", "reschedule": "Partita riprogrammata", "opponent": "Avversario",
+        "time": "Data e ora", "previous": "Data e ora precedenti", "new": "Nuova data e ora", "tbd": "da confermare",
+        "zone": "ora di Brasilia", "at": " alle ", "link": "Vedi la partita",
+        "footer": "Questo numero è usato solo per inviare promemoria. I messaggi inviati a questo numero non vengono letti.",
+    },
+}
 
 
 def json_request(url, bearer, payload=None, apikey=None, timeout=12):
@@ -136,22 +168,38 @@ def service_rpc(name, payload):
 def message_text(row):
     def clean(value):
         return " ".join(value.replace("*", "").split())
+    language = row.get("language")
+    if language not in WHATSAPP_COPY:
+        language = "pt"
+    copy = WHATSAPP_COPY[language]
+
+    def format_time(value):
+        if not value:
+            return copy["tbd"]
+        date, time_of_day = value.split(" às ", 1)
+        if language == "en":
+            day, month, year = date.split("/")
+            date = f"{month}/{day}/{year}"
+        return f"{date}{copy['at']}{time_of_day} ({copy['zone']})"
+
     site = row["site"] if row["site"] in ORIGINS else CENTRAL_SITE
-    title = "Lembrete de partida"
-    time_lines = f"Horário: {row['date_time']} (Brasília)"
+    link = f"{site}/p/{row['tournament_id']}"
+    if language != "pt":
+        link += f"?lang={language}"
+    title = copy["reminder"]
+    time_lines = f"{copy['time']}: {format_time(row['date_time'])}"
     if row.get("event_id"):
-        title = "Partida realocada"
+        title = copy["reschedule"]
         previous = row.get("previous_date_time")
-        current = row.get("date_time")
-        time_lines = f"Novo horário: {current + ' (Brasília)' if current else 'a definir'}"
+        time_lines = f"{copy['new']}: {format_time(row['date_time'])}"
         if previous:
-            time_lines = f"Horário anterior: {previous} (Brasília)\n{time_lines}"
+            time_lines = f"{copy['previous']}: {format_time(previous)}\n{time_lines}"
     return (f"*{clean(row['brand'])}*\n\n"
             f"{title} — {clean(row['tournament'])}\n"
-            f"Adversário: {clean(row['opponent'])}\n"
+            f"{copy['opponent']}: {clean(row['opponent'])}\n"
             f"{time_lines}\n\n"
-            f"Confira o confronto: {site}/p/{row['tournament_id']}\n\n"
-            "Este número é usado apenas para enviar lembretes. As mensagens enviadas para este número não são visualizadas.")
+            f"{copy['link']}: {link}\n\n"
+            f"{copy['footer']}")
 
 
 def send_pending(status_only=False):

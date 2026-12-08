@@ -23,6 +23,7 @@ BEGIN
  UPDATE public.match_schedule SET observacao='Fixture note edit' WHERE id=sid;
  msg:=public.claim_whatsapp_match_reschedule();
  IF msg->>'phone' IS DISTINCT FROM '351900000000' OR msg->>'schedule_id' IS DISTINCT FROM sid::text
+  OR msg->>'language' IS DISTINCT FROM 'pt'
   OR msg->>'previous_date_time' IS DISTINCT FROM to_char(next_time,'DD/MM/YYYY "às" HH24:MI')
   OR msg->>'date_time' IS DISTINCT FROM to_char(next_time+interval '30 minutes','DD/MM/YYYY "às" HH24:MI') THEN
   RAISE EXCEPTION 'Wrong consent, previous or current time';
@@ -50,8 +51,10 @@ BEGIN
  IF msg->>'event_id' IS NULL OR (msg->>'event_id')::uuid=last_event OR msg->>'previous_date_time' IS NOT NULL THEN
   RAISE EXCEPTION 'Returning to a previous time did not create an independent notice';
  END IF;
+ UPDATE account_security.communication_preferences SET language='fr' WHERE email='player1@safety.invalid';
  msg:=public.claim_whatsapp_match_reminder();
- IF msg->>'schedule_id' IS DISTINCT FROM sid::text THEN RAISE EXCEPTION 'Regular reminder was lost after rescheduling'; END IF;
+ IF msg->>'schedule_id' IS DISTINCT FROM sid::text OR msg->>'language' IS DISTINCT FROM 'fr'
+  THEN RAISE EXCEPTION 'Regular reminder lost the new communication preference'; END IF;
  IF has_function_privilege('authenticated','public.claim_whatsapp_match_reschedule()','EXECUTE')
   OR has_function_privilege('anon','public.claim_whatsapp_match_reschedule()','EXECUTE') THEN RAISE EXCEPTION 'Private recipient selection exposed'; END IF;
 END $$;

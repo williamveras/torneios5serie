@@ -1,5 +1,9 @@
 {
   "pt": {
+    "reschedule_title": "Partida realocada",
+    "reschedule_text": "Olá, {name}!\nTorneio: {tournament}\nAdversário: {opponent}\nHorário anterior: {previous_when}\nNovo horário: {when}\nHorário de Brasília.",
+    "reschedule_action": "Ver torneio",
+    "reschedule_tbd": "A definir",
     "language_link": "Alterar idioma dos e-mails",
     "notice": "As comunicações no grupo de WhatsApp e durante as partidas continuarão em português.",
     "role_admin": "Administrador",
@@ -34,6 +38,10 @@
     "reauthentication_text": "Use o código abaixo para confirmar sua identidade. Não compartilhe esse código."
   },
   "en": {
+    "reschedule_title": "Your match was rescheduled",
+    "reschedule_text": "Hello, {name}!\nTournament: {tournament}\nOpponent: {opponent}\nPrevious date and time: {previous_when}\nNew date and time: {when}\nAll times are in Brasília time.",
+    "reschedule_action": "View tournament",
+    "reschedule_tbd": "To be confirmed",
     "language_link": "Change email language",
     "notice": "Communications in the WhatsApp group and during matches will remain in Portuguese.",
     "role_admin": "Administrator",
@@ -68,6 +76,10 @@
     "reauthentication_text": "Use the code below to verify your identity. Do not share this code."
   },
   "es": {
+    "reschedule_title": "Tu partida se ha reprogramado",
+    "reschedule_text": "¡Hola, {name}!\nTorneo: {tournament}\nRival: {opponent}\nFecha y hora anteriores: {previous_when}\nNueva fecha y hora: {when}\nTodos los horarios corresponden a Brasilia.",
+    "reschedule_action": "Ver torneo",
+    "reschedule_tbd": "Por confirmar",
     "language_link": "Cambiar el idioma de los correos",
     "notice": "Las comunicaciones en el grupo de WhatsApp y durante las partidas seguirán siendo en portugués.",
     "role_admin": "Administrador",
@@ -102,6 +114,10 @@
     "reauthentication_text": "Usa el código de abajo para verificar tu identidad. No compartas este código."
   },
   "fr": {
+    "reschedule_title": "Votre match a été reprogrammé",
+    "reschedule_text": "Bonjour, {name} !\nTournoi : {tournament}\nAdversaire : {opponent}\nDate et heure précédentes : {previous_when}\nNouvelle date et heure : {when}\nLes horaires sont indiqués à l’heure de Brasília.",
+    "reschedule_action": "Voir le tournoi",
+    "reschedule_tbd": "À confirmer",
     "language_link": "Changer la langue des e-mails",
     "notice": "Les communications dans le groupe WhatsApp et pendant les parties resteront en portugais.",
     "role_admin": "Administrateur",
@@ -136,6 +152,10 @@
     "reauthentication_text": "Utilisez le code ci-dessous pour vérifier votre identité. Ne partagez pas ce code."
   },
   "it": {
+    "reschedule_title": "La tua partita è stata riprogrammata",
+    "reschedule_text": "Ciao, {name}!\nTorneo: {tournament}\nAvversario: {opponent}\nData e ora precedenti: {previous_when}\nNuova data e ora: {when}\nTutti gli orari sono nell’ora di Brasilia.",
+    "reschedule_action": "Vedi il torneo",
+    "reschedule_tbd": "Da confermare",
     "language_link": "Cambia la lingua delle e-mail",
     "notice": "Le comunicazioni nel gruppo WhatsApp e durante le partite continueranno in portoghese.",
     "role_admin": "Amministratore",

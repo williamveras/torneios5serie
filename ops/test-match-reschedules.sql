@@ -9,12 +9,13 @@ BEGIN
  INSERT INTO auth.users(id,email) VALUES(owner,'whatsapp-reschedule@safety.invalid');
  INSERT INTO public.organizations(id,nome,slug,created_by) VALUES(org_id,'WhatsApp reschedule test','whatsapp-reschedule-test',owner);
  INSERT INTO public.tournaments(id,nome,created_by,organization_id,data_inicio) VALUES(tid,'Fixture match',owner,org_id,current_date);
- INSERT INTO public.players(id,tournament_id,nome_completo,whatsapp) VALUES(p1,tid,'Player 1','+351900000000'),(p2,tid,'Player 2','+351900000001');
+ INSERT INTO public.players(id,tournament_id,nome_completo,whatsapp,email,communication_language)
+ VALUES(p1,tid,'Player 1','+351900000000','player1@safety.invalid','pt'),(p2,tid,'Player 2','+351900000001','player2@safety.invalid','en');
  INSERT INTO tournament_security.whatsapp_player_consent(player_id,phone) VALUES(p1,'351900000000');
  INSERT INTO public.matchups(id,tournament_id,fase,grupo,player1_id,player2_id,published) VALUES(mid,tid,'Final','Final',p1,p2,false);
  INSERT INTO public.match_schedule(id,tournament_id,matchup_id,grupo,player1_id,player2_id,data_partida,horario)
  VALUES(sid,tid,mid,'Final',p1,p2,initial_time::date,initial_time::time);
- IF EXISTS(SELECT 1 FROM tournament_security.whatsapp_reschedules WHERE schedule_id=sid) THEN RAISE EXCEPTION 'Initial schedule generated reschedule notice'; END IF;
+ IF EXISTS(SELECT 1 FROM tournament_security.match_reschedule_events WHERE schedule_id=sid) THEN RAISE EXCEPTION 'Initial schedule generated reschedule notice'; END IF;
  UPDATE public.match_schedule SET data_partida=next_time::date,horario=next_time::time WHERE id=sid;
  IF public.claim_whatsapp_match_reschedule() IS NOT NULL THEN RAISE EXCEPTION 'Unpublished match was selected'; END IF;
  UPDATE public.matchups SET published=true WHERE id=mid;
@@ -29,6 +30,18 @@ BEGIN
  last_event:=(msg->>'event_id')::uuid;
  PERFORM public.finish_whatsapp_match_reschedule(last_event,msg->>'phone','accepted');
  IF public.claim_whatsapp_match_reschedule() IS NOT NULL THEN RAISE EXCEPTION 'Duplicate, stale or unconsented notice'; END IF;
+ msg:=public.claim_email_match_reschedule();
+ IF msg->>'address' IS DISTINCT FROM 'player1@safety.invalid' OR msg->'context'->>'language' IS DISTINCT FROM 'pt' THEN RAISE EXCEPTION 'Wrong first email'; END IF;
+ PERFORM public.finish_email_match_reschedule(last_event,msg->>'address','accepted');
+ msg:=public.claim_email_match_reschedule();
+ IF msg->>'address' IS DISTINCT FROM 'player2@safety.invalid' OR msg->'context'->>'language' IS DISTINCT FROM 'en' THEN RAISE EXCEPTION 'WhatsApp consent blocked email or wrong localization'; END IF;
+ PERFORM public.finish_email_match_reschedule(last_event,msg->>'address','retry');
+ IF public.claim_email_match_reschedule() IS NOT NULL THEN RAISE EXCEPTION 'Email retry did not wait'; END IF;
+ UPDATE tournament_security.email_reschedule_deliveries SET next_attempt=now() WHERE event_id=last_event AND status='retry';
+ msg:=public.claim_email_match_reschedule();
+ IF msg->>'address' IS DISTINCT FROM 'player2@safety.invalid' THEN RAISE EXCEPTION 'Email retry unavailable'; END IF;
+ PERFORM public.finish_email_match_reschedule(last_event,msg->>'address','accepted');
+ IF public.claim_email_match_reschedule() IS NOT NULL THEN RAISE EXCEPTION 'Duplicated email on a reschedule'; END IF;
  UPDATE public.match_schedule SET data_partida=NULL,horario=NULL WHERE id=sid;
  msg:=public.claim_whatsapp_match_reschedule();
  IF msg->>'event_id' IS NULL OR msg->>'date_time' IS NOT NULL THEN RAISE EXCEPTION 'Time to be defined was not handled'; END IF;
@@ -43,4 +56,4 @@ BEGIN
   OR has_function_privilege('anon','public.claim_whatsapp_match_reschedule()','EXECUTE') THEN RAISE EXCEPTION 'Private recipient selection exposed'; END IF;
 END $$;
 ROLLBACK;
-SELECT 'WhatsApp reschedule checks passed';
+SELECT 'Match reschedule checks passed';

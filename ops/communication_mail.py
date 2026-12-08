@@ -20,12 +20,12 @@ def preference_url(base, ctx):
     if base not in BASES: base = BASES[0]
     return base + '/email-language#' + ctx['token']
 
-def render(kind, language, *, brand, name='', tournament='', opponent='', when='', role='member', email='', url='', preferences=''):
+def render(kind, language, *, brand, name='', tournament='', opponent='', when='', previous_when='', role='member', email='', url='', preferences=''):
     language = language if language in CATALOG else 'pt'
     c = CATALOG[language]
     if url and url.startswith(BASES):
         url += ('&' if '?' in url else '?') + urlencode({'lang': language})
-    values = dict(name=name, tournament=tournament, opponent=opponent, when=when, role=c['role_admin' if role=='admin' else 'role_member'], email=email, brand=brand)
+    values = dict(name=name, tournament=tournament, opponent=opponent, when=when, previous_when=previous_when, role=c['role_admin' if role=='admin' else 'role_member'], email=email, brand=brand)
     title = c[kind + '_title']
     text = c[kind + '_text'].format(**values)
     action = c.get(kind + '_action', '')
@@ -41,7 +41,7 @@ def render(kind, language, *, brand, name='', tournament='', opponent='', when='
         body += '<hr><p><a href="' + html.escape(preferences, quote=True) + '">' + html.escape(caption) + '</a></p>'
     plain += '\n\n' + c['notice'] + '\n\n' + brand
     body += '<p>' + html.escape(c['notice']) + '</p><p>' + html.escape(brand) + '</p>'
-    return title + ' — ' + (tournament if kind=='reminder' else brand), plain, '<!doctype html><html lang="' + language + '"><body style="font-family:Arial,sans-serif;line-height:1.6;max-width:600px;padding:24px">' + body + '</body></html>'
+    return title + ' — ' + (tournament if kind in ('reminder', 'reschedule') else brand), plain, '<!doctype html><html lang="' + language + '"><body style="font-family:Arial,sans-serif;line-height:1.6;max-width:600px;padding:24px">' + body + '</body></html>'
 
 def message(kind, ctx, *, sender, recipient, base, brand, **values):
     subject, plain, body = render(kind, ctx['language'], brand=brand, preferences=preference_url(base, ctx) if ctx.get('token') else '', **values)

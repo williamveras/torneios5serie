@@ -1,0 +1,13 @@
+[Unit]
+Description=Send email notices for tournament match reschedules
+After=network.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/torneios-whatsapp/match_reschedule_email.py
+EnvironmentFile=/etc/torneios-reschedule-email.env
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+TimeoutStartSec=5min

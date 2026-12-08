@@ -1,9 +1,10 @@
 import { BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import CommunicationLanguage from "@/components/public/CommunicationLanguage";
+import { callingCountries, getCountryCallingCode, registrationWhatsApp, type CountryCode } from "@/lib/whatsappPhone";
 import type { PublicLanguage } from "@/lib/publicI18n";
 import RulesContent from "@/components/public/RulesContent";
 import { t as tr, usePublicLanguage, localeCode } from "@/lib/publicI18n";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,50 @@ import { toast } from "sonner";
 import { CheckCircle2, XCircle, Loader2, Users, Crown, ExternalLink } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { applySiteName } from "@/lib/siteConfig";
+const whatsappHelp = "Escolha o país e digite o número com o código de área, se houver. Se colar um número que comece com +, o DDI será preenchido automaticamente.";
+const whatsappError = "Confira o país e digite um número de WhatsApp válido, com o código de área se houver.";
+
+function WhatsAppField({ id, value, country, onChange, onCountryChange, showError }: {
+    id: string; value: string; country: CountryCode; onChange: (value: string) => void;
+    onCountryChange: (country: CountryCode) => void; showError: boolean;
+}) {
+    const [touched, setTouched] = useState(false);
+    const locale = localeCode();
+    const countries = useMemo(() => {
+        const names = new Intl.DisplayNames([locale], { type: "region" });
+        const options = callingCountries.map(code => ({ code, name: names.of(code) || code }));
+        const order: Partial<Record<CountryCode, number>> = { BR: 0, PT: 1 };
+        return options.sort((a, b) => (order[a.code] ?? 2) - (order[b.code] ?? 2) || a.name.localeCompare(b.name, locale));
+    }, [locale]);
+    const invalid = (showError || (touched && value.trim() !== "")) && !registrationWhatsApp(value, country);
+    function finishNumber() {
+        setTouched(true);
+        if (!value.trimStart().startsWith("+")) return;
+        const parsed = registrationWhatsApp(value, country);
+        const parsedCountry = parsed?.country ?? parsed?.getPossibleCountries()[0];
+        if (parsed && parsedCountry) {
+            onCountryChange(parsedCountry);
+            onChange(parsed.formatNational());
+        }
+    }
+    return <>
+      <div className="space-y-2">
+        <Label htmlFor={`${id}-country`}>{tr("País / DDI")}</Label>
+        <select id={`${id}-country`} value={country} onChange={event => onCountryChange(event.target.value as CountryCode)}
+          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {countries.map(option => <option key={option.code} value={option.code}>{option.name} (+{getCountryCallingCode(option.code)})</option>)}
+        </select>
+      </div>
+      <Label htmlFor={id}>{tr("WhatsApp *")}</Label>
+      <Input id={id} type="tel" autoComplete="tel-national" value={value}
+        onChange={event => onChange(event.target.value)} onBlur={finishNumber}
+        required maxLength={50} placeholder={country === "BR" ? "(11) 91234-5678" : undefined}
+        aria-invalid={invalid || undefined} aria-describedby={`${id}-help${invalid ? ` ${id}-error` : ""}`} />
+      <p id={`${id}-help`} className="text-xs text-muted-foreground">{tr(whatsappHelp)}</p>
+      {invalid && <p id={`${id}-error`} className="text-sm text-destructive">{tr(whatsappError)}</p>}
+    </>;
+}
+
 const HORARIO_OPTIONS = ["Manhã", "Tarde", "Noite", "Qualquer horário"] as const;
 type LinkInfo = {
     tournament_id: string;
@@ -43,6 +88,7 @@ export default function PublicRegistration() {
     const [nick, setNick] = useState("");
     const [email, setEmail] = useState("");
     const [whats, setWhats] = useState("");
+    const [whatsCountry, setWhatsCountry] = useState<CountryCode>("BR");
     const [whatsappConsent, setWhatsappConsent] = useState(false);
     // Team fields
     const [teamName, setTeamName] = useState("");
@@ -50,11 +96,13 @@ export default function PublicRegistration() {
     const [p1Nick, setP1Nick] = useState("");
     const [p1Email, setP1Email] = useState("");
     const [p1Whats, setP1Whats] = useState("");
+    const [p1WhatsCountry, setP1WhatsCountry] = useState<CountryCode>("BR");
     const [p1WhatsappConsent, setP1WhatsappConsent] = useState(false);
     const [p2Nome, setP2Nome] = useState("");
     const [p2Nick, setP2Nick] = useState("");
     const [p2Email, setP2Email] = useState("");
     const [p2Whats, setP2Whats] = useState("");
+    const [p2WhatsCountry, setP2WhatsCountry] = useState<CountryCode>("BR");
     const [p2WhatsappConsent, setP2WhatsappConsent] = useState(false);
     // 1 = jogador 1 é capitão; 2 = jogador 2
     const [captain, setCaptain] = useState<1 | 2>(1);
@@ -99,6 +147,7 @@ export default function PublicRegistration() {
         document.title = tr("Inscri\u00E7\u00E3o \u2014 {0}", { "0": link.tournament_name || "" });
         return () => { applySiteName(); };
     }, [link?.tournament_name, language]);
+    const [showPhoneErrors, setShowPhoneErrors] = useState(false);
     const isDuplas = link?.modalidade === "duplas";
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -128,8 +177,12 @@ export default function PublicRegistration() {
                 setSubmitting(false);
                 return;
             }
-            if (!p1Whats.trim() || !p2Whats.trim()) {
-                toast.error(tr("Informe o WhatsApp dos dois jogadores"));
+            const phone1 = registrationWhatsApp(p1Whats, p1WhatsCountry);
+            const phone2 = registrationWhatsApp(p2Whats, p2WhatsCountry);
+            if (!phone1 || !phone2) {
+                setShowPhoneErrors(true);
+                document.getElementById(!phone1 ? "p1Whats" : "p2Whats")?.focus();
+                toast.error(tr(whatsappError));
                 setSubmitting(false);
                 return;
             }
@@ -144,12 +197,12 @@ export default function PublicRegistration() {
                 _p1_nome: p1Nome.trim(),
                 _p1_nick: p1Nick.trim() || null,
                 _p1_email: p1Email.trim(),
-                _p1_whatsapp: p1Whats.trim() || null,
+                _p1_whatsapp: phone1.number,
                 _p1_whatsapp_consent: p1WhatsappConsent,
                 _p2_nome: p2Nome.trim(),
                 _p2_nick: p2Nick.trim() || null,
                 _p2_email: p2Email.trim(),
-                _p2_whatsapp: p2Whats.trim() || null,
+                _p2_whatsapp: phone2.number,
                 _p2_whatsapp_consent: p2WhatsappConsent,
                 _preferencia_horarios: horariosStr,
                 _comentario: comentario.trim() || null,
@@ -176,8 +229,11 @@ export default function PublicRegistration() {
                 setSubmitting(false);
                 return;
             }
-            if (!whats.trim()) {
-                toast.error(tr("Informe o WhatsApp"));
+            const phone = registrationWhatsApp(whats, whatsCountry);
+            if (!phone) {
+                setShowPhoneErrors(true);
+                document.getElementById("whats")?.focus();
+                toast.error(tr(whatsappError));
                 setSubmitting(false);
                 return;
             }
@@ -192,7 +248,7 @@ export default function PublicRegistration() {
                 _language: commLanguage ?? language,
                 _nick_playroom: nick.trim() || null,
                 _email: email.trim(),
-                _whatsapp: whats.trim() || null,
+                _whatsapp: phone.number,
                 _whatsapp_consent: whatsappConsent,
                 _preferencia_horarios: horariosStr,
                 _comentario: comentario.trim() || null,
@@ -203,7 +259,7 @@ export default function PublicRegistration() {
         if (err) {
             const msg = String(err.message || "");
             if (msg.includes("invalid_whatsapp_reminder_number")) {
-                toast.error(tr("Informe um número de WhatsApp válido para receber lembretes. Inclua o DDI se o número for de fora do Brasil."));
+                toast.error(tr(whatsappError));
             }
             else if (msg.includes("max_participants_reached")) {
                 toast.error(tr("Inscri\u00E7\u00F5es encerradas"), { description: tr("O limite de participantes deste torneio j\u00E1 foi atingido.") });
@@ -314,8 +370,7 @@ export default function PublicRegistration() {
                       <Input id="p1Email" type="email" value={p1Email} onChange={(e) => setP1Email(e.target.value)} required maxLength={200}/>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="p1Whats">{tr("WhatsApp *")}</Label>
-                      <Input id="p1Whats" value={p1Whats} onChange={(e) => setP1Whats(e.target.value)} required maxLength={50}/>
+                      <WhatsAppField id="p1Whats" value={p1Whats} country={p1WhatsCountry} onCountryChange={setP1WhatsCountry} onChange={setP1Whats} showError={showPhoneErrors} />
                       <label className="flex items-start gap-2 text-sm">
                         <Checkbox className="mt-0.5" checked={p1WhatsappConsent} onCheckedChange={checked => setP1WhatsappConsent(checked === true)} />
                         <span>{tr("Este participante autoriza receber lembretes de partidas pelo WhatsApp.")}</span>
@@ -343,8 +398,7 @@ export default function PublicRegistration() {
                       <Input id="p2Email" type="email" value={p2Email} onChange={(e) => setP2Email(e.target.value)} required maxLength={200}/>
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="p2Whats">{tr("WhatsApp *")}</Label>
-                      <Input id="p2Whats" value={p2Whats} onChange={(e) => setP2Whats(e.target.value)} required maxLength={50}/>
+                      <WhatsAppField id="p2Whats" value={p2Whats} country={p2WhatsCountry} onCountryChange={setP2WhatsCountry} onChange={setP2Whats} showError={showPhoneErrors} />
                       <label className="flex items-start gap-2 text-sm">
                         <Checkbox className="mt-0.5" checked={p2WhatsappConsent} onCheckedChange={checked => setP2WhatsappConsent(checked === true)} />
                         <span>{tr("Este participante autoriza receber lembretes de partidas pelo WhatsApp.")}</span>
@@ -371,8 +425,7 @@ export default function PublicRegistration() {
                     <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={200}/>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="whats">{tr("WhatsApp *")}</Label>
-                    <Input id="whats" value={whats} onChange={(e) => setWhats(e.target.value)} required maxLength={50}/>
+                    <WhatsAppField id="whats" value={whats} country={whatsCountry} onCountryChange={setWhatsCountry} onChange={setWhats} showError={showPhoneErrors} />
                     <label className="flex items-start gap-2 text-sm">
                       <Checkbox className="mt-0.5" checked={whatsappConsent} onCheckedChange={checked => setWhatsappConsent(checked === true)} />
                       <span>{tr("Autorizo receber lembretes de partidas pelo WhatsApp.")}</span>

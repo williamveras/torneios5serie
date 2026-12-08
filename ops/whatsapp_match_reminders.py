@@ -138,10 +138,11 @@ def message_text(row):
         return " ".join(value.replace("*", "").split())
     site = row["site"] if row["site"] in ORIGINS else CENTRAL_SITE
     return (f"*{clean(row['brand'])}*\n\n"
-            f"Lembrete de partida — {clean(row['tournament'])}\n"
+            f"Lembrete de partida — *{clean(row['tournament'])}*\n"
             f"Adversário: {clean(row['opponent'])}\n"
             f"Horário: {row['date_time']} (Brasília)\n\n"
-            f"Confira o confronto: {site}/p/{row['tournament_id']}")
+            f"Confira o confronto: {site}/p/{row['tournament_id']}\n\n"
+            "Este número é usado apenas para enviar lembretes. As mensagens enviadas para este número não são visualizadas.")
 
 
 def send_pending(status_only=False):

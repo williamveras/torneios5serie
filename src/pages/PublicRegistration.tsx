@@ -16,7 +16,6 @@ import { toast } from "sonner";
 import { CheckCircle2, XCircle, Loader2, Users, Crown, ExternalLink } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { applySiteName } from "@/lib/siteConfig";
-const whatsappHelp = "Escolha o país e digite o número com o código de área, se houver. Se colar um número que comece com +, o DDI será preenchido automaticamente.";
 const whatsappError = "Confira o país e digite um número de WhatsApp válido, com o código de área se houver.";
 
 function WhatsAppField({ id, value, country, onChange, onCountryChange, showError }: {
@@ -54,8 +53,7 @@ function WhatsAppField({ id, value, country, onChange, onCountryChange, showErro
       <Input id={id} type="tel" autoComplete="tel-national" value={value}
         onChange={event => onChange(event.target.value)} onBlur={finishNumber}
         required maxLength={50} placeholder={country === "BR" ? "(11) 91234-5678" : undefined}
-        aria-invalid={invalid || undefined} aria-describedby={`${id}-help${invalid ? ` ${id}-error` : ""}`} />
-      <p id={`${id}-help`} className="text-xs text-muted-foreground">{tr(whatsappHelp)}</p>
+        aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined} />
       {invalid && <p id={`${id}-error`} className="text-sm text-destructive">{tr(whatsappError)}</p>}
     </>;
 }

@@ -1,7 +1,6 @@
 {
   "en": {
     "País / DDI": "Country / calling code",
-    "Escolha o país e digite o número com o código de área, se houver. Se colar um número que comece com +, o DDI será preenchido automaticamente.": "Choose the country and enter the number with its area code, if applicable. Pasting a number starting with + fills in the calling code automatically.",
     "Confira o país e digite um número de WhatsApp válido, com o código de área se houver.": "Check the country and enter a valid WhatsApp number, including the area code if applicable.",
     "Autorizo receber lembretes de partidas pelo WhatsApp.": "I agree to receive match reminders on WhatsApp.",
     "Este participante autoriza receber lembretes de partidas pelo WhatsApp.": "This participant agrees to receive match reminders on WhatsApp.",
@@ -297,7 +296,6 @@
   },
   "es": {
     "País / DDI": "País / prefijo internacional",
-    "Escolha o país e digite o número com o código de área, se houver. Se colar um número que comece com +, o DDI será preenchido automaticamente.": "Elige el país e introduce el número con su código de área, si corresponde. Si pegas un número que empieza por +, el prefijo se completa automáticamente.",
     "Confira o país e digite um número de WhatsApp válido, com o código de área se houver.": "Comprueba el país e introduce un número de WhatsApp válido con su código de área, si corresponde.",
     "Autorizo receber lembretes de partidas pelo WhatsApp.": "Acepto recibir recordatorios de partidas por WhatsApp.",
     "Este participante autoriza receber lembretes de partidas pelo WhatsApp.": "Este participante acepta recibir recordatorios de partidas por WhatsApp.",
@@ -593,7 +591,6 @@
   },
   "fr": {
     "País / DDI": "Pays / indicatif international",
-    "Escolha o país e digite o número com o código de área, se houver. Se colar um número que comece com +, o DDI será preenchido automaticamente.": "Choisissez le pays et saisissez le numéro avec son indicatif régional, le cas échéant. En collant un numéro qui commence par +, l’indicatif est renseigné automatiquement.",
     "Confira o país e digite um número de WhatsApp válido, com o código de área se houver.": "Vérifiez le pays et saisissez un numéro WhatsApp valide avec son indicatif régional, le cas échéant.",
     "Autorizo receber lembretes de partidas pelo WhatsApp.": "J’accepte de recevoir des rappels de matchs sur WhatsApp.",
     "Este participante autoriza receber lembretes de partidas pelo WhatsApp.": "Ce participant accepte de recevoir des rappels de matchs sur WhatsApp.",
@@ -889,7 +886,6 @@
   },
   "it": {
     "País / DDI": "Paese / prefisso internazionale",
-    "Escolha o país e digite o número com o código de área, se houver. Se colar um número que comece com +, o DDI será preenchido automaticamente.": "Scegli il Paese e inserisci il numero con il prefisso locale, se previsto. Se incolli un numero che inizia con +, il prefisso internazionale viene compilato automaticamente.",
     "Confira o país e digite um número de WhatsApp válido, com o código de área se houver.": "Controlla il Paese e inserisci un numero WhatsApp valido con il prefisso locale, se previsto.",
     "Autorizo receber lembretes de partidas pelo WhatsApp.": "Accetto di ricevere promemoria delle partite su WhatsApp.",
     "Este participante autoriza receber lembretes de partidas pelo WhatsApp.": "Questo partecipante accetta di ricevere promemoria delle partite su WhatsApp.",

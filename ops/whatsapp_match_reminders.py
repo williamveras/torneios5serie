@@ -137,10 +137,19 @@ def message_text(row):
     def clean(value):
         return " ".join(value.replace("*", "").split())
     site = row["site"] if row["site"] in ORIGINS else CENTRAL_SITE
+    title = "Lembrete de partida"
+    time_lines = f"Horário: {row['date_time']} (Brasília)"
+    if row.get("event_id"):
+        title = "Partida realocada"
+        previous = row.get("previous_date_time")
+        current = row.get("date_time")
+        time_lines = f"Novo horário: {current + ' (Brasília)' if current else 'a definir'}"
+        if previous:
+            time_lines = f"Horário anterior: {previous} (Brasília)\n{time_lines}"
     return (f"*{clean(row['brand'])}*\n\n"
-            f"Lembrete de partida — {clean(row['tournament'])}\n"
+            f"{title} — {clean(row['tournament'])}\n"
             f"Adversário: {clean(row['opponent'])}\n"
-            f"Horário: {row['date_time']} (Brasília)\n\n"
+            f"{time_lines}\n\n"
             f"Confira o confronto: {site}/p/{row['tournament_id']}\n\n"
             "Este número é usado apenas para enviar lembretes. As mensagens enviadas para este número não são visualizadas.")
 
@@ -152,8 +161,14 @@ def send_pending(status_only=False):
     if status_only:
         print("WhatsApp central: conectado")
         return
+    reschedules_left = 10
     for _ in range(25):
-        row = service_rpc("claim_whatsapp_match_reminder", {})
+        row = service_rpc("claim_whatsapp_match_reschedule", {}) if reschedules_left else None
+        if row:
+            reschedules_left -= 1
+        else:
+            reschedules_left = 0
+            row = service_rpc("claim_whatsapp_match_reminder", {})
         if not row:
             break
         result = "uncertain"
@@ -164,11 +179,17 @@ def send_pending(status_only=False):
             result = "failed" if 400 <= error.code < 500 else "uncertain"
         except (URLError, TimeoutError, ValueError):
             pass
-        service_rpc("finish_whatsapp_match_reminder", {
-            "_schedule_id": row["schedule_id"], "_phone": row["phone"],
-            "_match_at": row["match_at"], "_status": result,
-        })
-        print(f"WhatsApp reminder schedule={row['schedule_id']} status={result}")
+        if row.get("event_id"):
+            service_rpc("finish_whatsapp_match_reschedule", {
+                "_event_id": row["event_id"], "_phone": row["phone"], "_status": result,
+            })
+            print(f"WhatsApp reschedule schedule={row['schedule_id']} status={result}")
+        else:
+            service_rpc("finish_whatsapp_match_reminder", {
+                "_schedule_id": row["schedule_id"], "_phone": row["phone"],
+                "_match_at": row["match_at"], "_status": result,
+            })
+            print(f"WhatsApp reminder schedule={row['schedule_id']} status={result}")
         # Do not keep claiming messages if the session has dropped.
         if result != "accepted" and not connected():
             break

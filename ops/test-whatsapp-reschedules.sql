@@ -1,0 +1,46 @@
+\set ON_ERROR_STOP on
+BEGIN;
+DO $$
+DECLARE owner uuid:=gen_random_uuid(); org_id uuid:=gen_random_uuid(); tid uuid:=gen_random_uuid();
+ p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); mid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid();
+ initial_time timestamp:=(now()+interval '3 hours') AT TIME ZONE 'America/Sao_Paulo';
+ next_time timestamp:=initial_time+interval '2 hours'; msg jsonb; last_event uuid;
+BEGIN
+ INSERT INTO auth.users(id,email) VALUES(owner,'whatsapp-reschedule@safety.invalid');
+ INSERT INTO public.organizations(id,nome,slug,created_by) VALUES(org_id,'WhatsApp reschedule test','whatsapp-reschedule-test',owner);
+ INSERT INTO public.tournaments(id,nome,created_by,organization_id,data_inicio) VALUES(tid,'Fixture match',owner,org_id,current_date);
+ INSERT INTO public.players(id,tournament_id,nome_completo,whatsapp) VALUES(p1,tid,'Player 1','+351900000000'),(p2,tid,'Player 2','+351900000001');
+ INSERT INTO tournament_security.whatsapp_player_consent(player_id,phone) VALUES(p1,'351900000000');
+ INSERT INTO public.matchups(id,tournament_id,fase,grupo,player1_id,player2_id,published) VALUES(mid,tid,'Final','Final',p1,p2,false);
+ INSERT INTO public.match_schedule(id,tournament_id,matchup_id,grupo,player1_id,player2_id,data_partida,horario)
+ VALUES(sid,tid,mid,'Final',p1,p2,initial_time::date,initial_time::time);
+ IF EXISTS(SELECT 1 FROM tournament_security.whatsapp_reschedules WHERE schedule_id=sid) THEN RAISE EXCEPTION 'Initial schedule generated reschedule notice'; END IF;
+ UPDATE public.match_schedule SET data_partida=next_time::date,horario=next_time::time WHERE id=sid;
+ IF public.claim_whatsapp_match_reschedule() IS NOT NULL THEN RAISE EXCEPTION 'Unpublished match was selected'; END IF;
+ UPDATE public.matchups SET published=true WHERE id=mid;
+ UPDATE public.match_schedule SET data_partida=(next_time+interval '30 minutes')::date,horario=(next_time+interval '30 minutes')::time WHERE id=sid;
+ UPDATE public.match_schedule SET observacao='Fixture note edit' WHERE id=sid;
+ msg:=public.claim_whatsapp_match_reschedule();
+ IF msg->>'phone' IS DISTINCT FROM '351900000000' OR msg->>'schedule_id' IS DISTINCT FROM sid::text
+  OR msg->>'previous_date_time' IS DISTINCT FROM to_char(next_time,'DD/MM/YYYY "às" HH24:MI')
+  OR msg->>'date_time' IS DISTINCT FROM to_char(next_time+interval '30 minutes','DD/MM/YYYY "às" HH24:MI') THEN
+  RAISE EXCEPTION 'Wrong consent, previous or current time';
+ END IF;
+ last_event:=(msg->>'event_id')::uuid;
+ PERFORM public.finish_whatsapp_match_reschedule(last_event,msg->>'phone','accepted');
+ IF public.claim_whatsapp_match_reschedule() IS NOT NULL THEN RAISE EXCEPTION 'Duplicate, stale or unconsented notice'; END IF;
+ UPDATE public.match_schedule SET data_partida=NULL,horario=NULL WHERE id=sid;
+ msg:=public.claim_whatsapp_match_reschedule();
+ IF msg->>'event_id' IS NULL OR msg->>'date_time' IS NOT NULL THEN RAISE EXCEPTION 'Time to be defined was not handled'; END IF;
+ UPDATE public.match_schedule SET data_partida=initial_time::date,horario=initial_time::time WHERE id=sid;
+ msg:=public.claim_whatsapp_match_reschedule();
+ IF msg->>'event_id' IS NULL OR (msg->>'event_id')::uuid=last_event OR msg->>'previous_date_time' IS NOT NULL THEN
+  RAISE EXCEPTION 'Returning to a previous time did not create an independent notice';
+ END IF;
+ msg:=public.claim_whatsapp_match_reminder();
+ IF msg->>'schedule_id' IS DISTINCT FROM sid::text THEN RAISE EXCEPTION 'Regular reminder was lost after rescheduling'; END IF;
+ IF has_function_privilege('authenticated','public.claim_whatsapp_match_reschedule()','EXECUTE')
+  OR has_function_privilege('anon','public.claim_whatsapp_match_reschedule()','EXECUTE') THEN RAISE EXCEPTION 'Private recipient selection exposed'; END IF;
+END $$;
+ROLLBACK;
+SELECT 'WhatsApp reschedule checks passed';

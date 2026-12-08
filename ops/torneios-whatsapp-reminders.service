@@ -4,7 +4,7 @@ After=network.target docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /opt/torneios-supabase/whatsapp_match_reminders.py send
+ExecStart=/usr/bin/python3 /opt/torneios-whatsapp/whatsapp_match_reminders.py send
 EnvironmentFile=/etc/torneios-whatsapp-reminders.env
 DynamicUser=yes
 NoNewPrivileges=yes

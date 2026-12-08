@@ -3,7 +3,7 @@ Description=Tournament WhatsApp pairing panel
 After=network.target docker.service
 
 [Service]
-ExecStart=/usr/bin/python3 /opt/torneios-supabase/whatsapp_match_reminders.py pairing
+ExecStart=/usr/bin/python3 /opt/torneios-whatsapp/whatsapp_match_reminders.py pairing
 EnvironmentFile=/etc/torneios-whatsapp-admin.env
 DynamicUser=yes
 NoNewPrivileges=yes

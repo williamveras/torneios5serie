@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 OPS = Path(__file__).resolve().parent
 ROOT = Path("/opt/torneios-supabase")
+RUNTIME = Path("/opt/torneios-whatsapp")
 NGINX = Path("/etc/nginx/sites-enabled/torneios").resolve(strict=True)
 SNIPPET = Path("/etc/nginx/snippets/torneios-whatsapp-admin.conf")
 ADMIN_ENV = Path("/etc/torneios-whatsapp-admin.env")
@@ -56,7 +57,8 @@ def install():
         write(path, f"WPP_SESSION_TOKEN={token}\n{key}={value}\n".encode(), 0o600)
 
     worker = "whatsapp_match_reminders.py"
-    write(ROOT / worker, (OPS / worker).read_bytes())
+    RUNTIME.mkdir(mode=0o755, exist_ok=True)
+    write(RUNTIME / worker, (OPS / worker).read_bytes())
     for unit in ("torneios-whatsapp-admin.service", "torneios-whatsapp-reminders.service", "torneios-whatsapp-reminders.timer"):
         write(Path("/etc/systemd/system") / unit, (OPS / unit).read_bytes())
     write(SNIPPET, (OPS / "whatsapp-reminders.nginx.conf").read_bytes())
@@ -71,6 +73,7 @@ def install():
         write(NGINX, original)
         raise RuntimeError("Invalid Nginx configuration")
     subprocess.run(["systemctl", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "reset-failed", "torneios-whatsapp-admin.service", "torneios-whatsapp-reminders.service"], check=False)
     subprocess.run(["systemctl", "enable", "--now", "torneios-whatsapp-admin.service", "torneios-whatsapp-reminders.timer"], check=True)
     subprocess.run(["systemctl", "restart", "torneios-whatsapp-admin.service"], check=True)
     subprocess.run(["systemctl", "reload", "nginx"], check=True)

@@ -25,5 +25,5 @@ export default function Index() {
   if (!user) return <Navigate to="/auth" replace />;
 
   if (access.isError || access.data?.status !== "approved") return <AccountWaiting error={access.isError} rejected={access.data?.status === "rejected"} onRefresh={() => access.refetch()} onSignOut={signOut} />;
-  return <>{access.data.is_admin && <div className="p-3 border-b"><Link className="underline" to="/account-approvals">Aprovação de novas contas</Link></div>}<Dashboard /></>;
+  return <>{access.data.is_admin && <div className="flex flex-wrap gap-4 border-b p-3"><Link className="underline" to="/account-approvals">Aprovação de novas contas</Link><Link className="underline" to="/whatsapp-reminders">WhatsApp dos lembretes</Link></div>}<Dashboard /></>;
 }

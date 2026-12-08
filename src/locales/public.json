@@ -1,5 +1,8 @@
 {
   "en": {
+    "Autorizo receber lembretes de partidas pelo WhatsApp.": "I agree to receive match reminders on WhatsApp.",
+    "Este participante autoriza receber lembretes de partidas pelo WhatsApp.": "This participant agrees to receive match reminders on WhatsApp.",
+    "Informe um número de WhatsApp válido para receber lembretes. Inclua o DDI se o número for de fora do Brasil.": "Enter a valid WhatsApp number for reminders. Include the country code for numbers outside Brazil.",
     " (rodada atual)": " (current round)",
     " (rodada futura)": " (upcoming round)",
     " Duplas": " Pairs",
@@ -290,6 +293,9 @@
     "As comunicações no grupo de WhatsApp e durante as partidas continuarão em português.": "Communications in the WhatsApp group and during matches will remain in Portuguese."
   },
   "es": {
+    "Autorizo receber lembretes de partidas pelo WhatsApp.": "Acepto recibir recordatorios de partidas por WhatsApp.",
+    "Este participante autoriza receber lembretes de partidas pelo WhatsApp.": "Este participante acepta recibir recordatorios de partidas por WhatsApp.",
+    "Informe um número de WhatsApp válido para receber lembretes. Inclua o DDI se o número for de fora do Brasil.": "Introduce un número de WhatsApp válido para recibir recordatorios. Incluye el prefijo internacional si el número es de fuera de Brasil.",
     " (rodada atual)": " (ronda actual)",
     " (rodada futura)": " (próxima ronda)",
     " Duplas": " Parejas",
@@ -580,6 +586,9 @@
     "As comunicações no grupo de WhatsApp e durante as partidas continuarão em português.": "Las comunicaciones en el grupo de WhatsApp y durante las partidas seguirán siendo en portugués."
   },
   "fr": {
+    "Autorizo receber lembretes de partidas pelo WhatsApp.": "J’accepte de recevoir des rappels de matchs sur WhatsApp.",
+    "Este participante autoriza receber lembretes de partidas pelo WhatsApp.": "Ce participant accepte de recevoir des rappels de matchs sur WhatsApp.",
+    "Informe um número de WhatsApp válido para receber lembretes. Inclua o DDI se o número for de fora do Brasil.": "Saisissez un numéro WhatsApp valide pour recevoir des rappels. Ajoutez l’indicatif international si le numéro est hors du Brésil.",
     " (rodada atual)": " (tour actuel)",
     " (rodada futura)": " (prochain tour)",
     " Duplas": " Équipes de deux",
@@ -870,6 +879,9 @@
     "As comunicações no grupo de WhatsApp e durante as partidas continuarão em português.": "Les communications dans le groupe WhatsApp et pendant les parties resteront en portugais."
   },
   "it": {
+    "Autorizo receber lembretes de partidas pelo WhatsApp.": "Accetto di ricevere promemoria delle partite su WhatsApp.",
+    "Este participante autoriza receber lembretes de partidas pelo WhatsApp.": "Questo partecipante accetta di ricevere promemoria delle partite su WhatsApp.",
+    "Informe um número de WhatsApp válido para receber lembretes. Inclua o DDI se o número for de fora do Brasil.": "Inserisci un numero WhatsApp valido per ricevere i promemoria. Includi il prefisso internazionale se il numero è fuori dal Brasile.",
     " (rodada atual)": " (turno attuale)",
     " (rodada futura)": " (turno successivo)",
     " Duplas": " Coppie",

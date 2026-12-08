@@ -43,16 +43,19 @@ export default function PublicRegistration() {
     const [nick, setNick] = useState("");
     const [email, setEmail] = useState("");
     const [whats, setWhats] = useState("");
+    const [whatsappConsent, setWhatsappConsent] = useState(false);
     // Team fields
     const [teamName, setTeamName] = useState("");
     const [p1Nome, setP1Nome] = useState("");
     const [p1Nick, setP1Nick] = useState("");
     const [p1Email, setP1Email] = useState("");
     const [p1Whats, setP1Whats] = useState("");
+    const [p1WhatsappConsent, setP1WhatsappConsent] = useState(false);
     const [p2Nome, setP2Nome] = useState("");
     const [p2Nick, setP2Nick] = useState("");
     const [p2Email, setP2Email] = useState("");
     const [p2Whats, setP2Whats] = useState("");
+    const [p2WhatsappConsent, setP2WhatsappConsent] = useState(false);
     // 1 = jogador 1 é capitão; 2 = jogador 2
     const [captain, setCaptain] = useState<1 | 2>(1);
     // Shared
@@ -135,17 +138,19 @@ export default function PublicRegistration() {
                 setSubmitting(false);
                 return;
             }
-            const res = await (supabase as any).rpc("register_team_with_language", {
+            const res = await (supabase as any).rpc("register_team_with_whatsapp_consent", {
                 _token: token,
                 _team_name: teamName.trim() || null,
                 _p1_nome: p1Nome.trim(),
                 _p1_nick: p1Nick.trim() || null,
                 _p1_email: p1Email.trim(),
                 _p1_whatsapp: p1Whats.trim() || null,
+                _p1_whatsapp_consent: p1WhatsappConsent,
                 _p2_nome: p2Nome.trim(),
                 _p2_nick: p2Nick.trim() || null,
                 _p2_email: p2Email.trim(),
                 _p2_whatsapp: p2Whats.trim() || null,
+                _p2_whatsapp_consent: p2WhatsappConsent,
                 _preferencia_horarios: horariosStr,
                 _comentario: comentario.trim() || null,
                 _p1_is_captain: captain === 1,
@@ -181,13 +186,14 @@ export default function PublicRegistration() {
                 setSubmitting(false);
                 return;
             }
-            const res = await (supabase as any).rpc("register_player_with_language", {
+            const res = await (supabase as any).rpc("register_player_with_whatsapp_consent", {
                 _token: token,
                 _nome_completo: nome.trim(),
                 _language: commLanguage ?? language,
                 _nick_playroom: nick.trim() || null,
                 _email: email.trim(),
                 _whatsapp: whats.trim() || null,
+                _whatsapp_consent: whatsappConsent,
                 _preferencia_horarios: horariosStr,
                 _comentario: comentario.trim() || null,
             });
@@ -196,7 +202,10 @@ export default function PublicRegistration() {
         setSubmitting(false);
         if (err) {
             const msg = String(err.message || "");
-            if (msg.includes("max_participants_reached")) {
+            if (msg.includes("invalid_whatsapp_reminder_number")) {
+                toast.error(tr("Informe um número de WhatsApp válido para receber lembretes. Inclua o DDI se o número for de fora do Brasil."));
+            }
+            else if (msg.includes("max_participants_reached")) {
                 toast.error(tr("Inscri\u00E7\u00F5es encerradas"), { description: tr("O limite de participantes deste torneio j\u00E1 foi atingido.") });
             }
             else if (msg.includes("duplicate_registration")) {
@@ -307,6 +316,10 @@ export default function PublicRegistration() {
                     <div className="space-y-2">
                       <Label htmlFor="p1Whats">{tr("WhatsApp *")}</Label>
                       <Input id="p1Whats" value={p1Whats} onChange={(e) => setP1Whats(e.target.value)} required maxLength={50}/>
+                      <label className="flex items-start gap-2 text-sm">
+                        <Checkbox className="mt-0.5" checked={p1WhatsappConsent} onCheckedChange={checked => setP1WhatsappConsent(checked === true)} />
+                        <span>{tr("Este participante autoriza receber lembretes de partidas pelo WhatsApp.")}</span>
+                      </label>
                     </div>
                     <CommunicationLanguage id="p1-language" value={p1Language ?? language} onChange={setP1Language} />
                     <Button type="button" size="sm" variant={captain === 1 ? "default" : "outline"} onClick={() => setCaptain(1)} className="w-full">
@@ -332,6 +345,10 @@ export default function PublicRegistration() {
                     <div className="space-y-2">
                       <Label htmlFor="p2Whats">{tr("WhatsApp *")}</Label>
                       <Input id="p2Whats" value={p2Whats} onChange={(e) => setP2Whats(e.target.value)} required maxLength={50}/>
+                      <label className="flex items-start gap-2 text-sm">
+                        <Checkbox className="mt-0.5" checked={p2WhatsappConsent} onCheckedChange={checked => setP2WhatsappConsent(checked === true)} />
+                        <span>{tr("Este participante autoriza receber lembretes de partidas pelo WhatsApp.")}</span>
+                      </label>
                     </div>
                     <CommunicationLanguage id="p2-language" value={p2Language ?? language} onChange={setP2Language} />
                     <Button type="button" size="sm" variant={captain === 2 ? "default" : "outline"} onClick={() => setCaptain(2)} className="w-full">
@@ -356,6 +373,10 @@ export default function PublicRegistration() {
                   <div className="space-y-2">
                     <Label htmlFor="whats">{tr("WhatsApp *")}</Label>
                     <Input id="whats" value={whats} onChange={(e) => setWhats(e.target.value)} required maxLength={50}/>
+                    <label className="flex items-start gap-2 text-sm">
+                      <Checkbox className="mt-0.5" checked={whatsappConsent} onCheckedChange={checked => setWhatsappConsent(checked === true)} />
+                      <span>{tr("Autorizo receber lembretes de partidas pelo WhatsApp.")}</span>
+                    </label>
                   </div>
                 </>)}
 

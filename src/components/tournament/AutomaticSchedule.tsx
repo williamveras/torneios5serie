@@ -23,7 +23,7 @@ export function validScheduleOptions(value: ScheduleOptions) {
 type Row = { matchup_id: string; player1: string; player2: string; grupo: string; rodada: number | null; mesa: number | null; data_partida: string; horario: string; reason: string; edited?: boolean };
 type DayCount = { data_partida: string; total: number };
 type SlotCount = DayCount & { horario: string };
-type Plan = { token: string; rows: Row[]; preserved: number; finished: number; daily_counts?: DayCount[]; slot_counts?: SlotCount[] };
+type Plan = { token: string; rows: Row[]; preserved: number; finished: number; daily_counts?: DayCount[]; slot_counts?: SlotCount[]; daily_targets?: Record<string, number> };
 const reasons: Record<string, string> = { compativel: "Preferências compatíveis", meio_termo: "Meio-termo entre preferências", fim_de_semana: "Fim de semana: manhã e noite sem preferência em comum", sem_preferencia: "Preferência não informada" };
 
 function buildDraft(options: ScheduleOptions, plan: Plan): ScheduleDraft {
@@ -56,7 +56,8 @@ function capacityWarnings(plan: Plan, dailyLimit: number, startDate: string) {
   const overLimit = [
     ...[...changedDays].sort().flatMap(date => {
       const total = days.get(date)!;
-      return total > dailyLimit ? [`${dateLabel(date)} terá ${total} jogos, ${total - dailyLimit} acima do limite diário de ${dailyLimit}.`] : [];
+      const limit = plan.daily_targets?.[date] ?? dailyLimit;
+      return total > limit ? [`${dateLabel(date)} terá ${total} jogos, ${total - limit} acima do limite diário de ${limit}.`] : [];
     }),
     ...[...changedSlots].sort().flatMap(slot => {
       const total = slots.get(slot)!;
@@ -165,7 +166,8 @@ export default function AutomaticSchedule({ tournamentId, phase, rounds, onSaved
       <fieldset disabled={busy} className="space-y-3">
         <ScheduleOptionsFields prefix="automatic-matches" value={options} onChange={v => { setOptions(v); setPlan(null); setServerWarnings([]); }} />
         {roundChoices.length > 0 && <div className="max-w-xs"><Label htmlFor="automatic-round">Rodada</Label><Select value={round} onValueChange={v => { setRound(v); setPlan(null); setServerWarnings([]); setResumeNotes([]); }}><SelectTrigger id="automatic-round"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{labelRound(0)}</SelectItem>{roundChoices.map(r => <SelectItem key={r} value={String(r)}>{labelRound(r)}</SelectItem>)}</SelectContent></Select></div>}
-        <p className="text-sm text-muted-foreground">De segunda a sexta, as sugestões começam às 15h. No fim de semana, podem começar às 10h. Quando um lado só pode de manhã e o outro só à noite, a sugestão fica para o fim de semana. A distribuição sugere até 2 jogos por horário e você pode editar a prévia.</p>
+        <p className="text-sm text-muted-foreground">As sugestões vão das 15h às 22h em dias úteis e das 10h às 22h no fim de semana. Conflitos entre manhã e noite vão para o fim de semana. A distribuição sugere até 2 jogos por horário e você pode editar a prévia.</p>
+        {phase === "Fase de Grupos" && <p className="text-sm text-muted-foreground">A distribuição reserva até 4 jogos por grupo por dia. O total diário pode aumentar para encaixar pelo menos um jogo de cada grupo com partidas pendentes e horário disponível.</p>}
         <p className="text-sm text-muted-foreground">O limite vale para a fase e as rodadas selecionadas. Horários existentes são preservados e entram na contagem. Para evitar sobreposição, a distribuição automática reserva no máximo uma partida por participante por dia. Rodadas seguintes começam depois da programação da anterior.</p>
         <div className="flex flex-wrap gap-2">
           {draft && !plan && <Button onClick={() => preview(true)} disabled={!ready || pending}>Continuar rascunho</Button>}

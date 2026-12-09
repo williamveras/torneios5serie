@@ -122,6 +122,43 @@ BEGIN
  p:=public.preview_match_schedule(tid,'Fase de Grupos',1,d,2);
  PERFORM pg_temp.check_true((p->>'finished')::int=1 AND jsonb_array_length(p->'rows')=2,'Result-bearing game was scheduled again');
 END $$;
+-- Groups get one game each before any available daily capacity is used for extra games.
+DO $$
+DECLARE tid constant uuid:='30000000-0000-0000-0000-000000000001';
+ d date:=date_trunc('week',now() AT TIME ZONE 'America/Sao_Paulo')::date+7;
+ p jsonb; inserted int;
+BEGIN
+ DELETE FROM match_schedule WHERE tournament_id=tid;
+ DELETE FROM match_results WHERE tournament_id=tid;
+ DELETE FROM matchups WHERE tournament_id=tid;
+ INSERT INTO players(id,tournament_id,nome_completo,grupo,preferencia_horarios)
+ SELECT md5('group-player-'||n)::uuid,tid,'Group player '||n,((n-1)/12+1)::text,'Tarde'
+ FROM generate_series(1,72) n;
+ INSERT INTO matchups(tournament_id,fase,grupo,rodada,player1_id,player2_id,mesa_numero,published)
+ SELECT tid,'Fase de Grupos',((n-1)/6+1)::text,1,
+  md5('group-player-'||(n*2-1))::uuid,md5('group-player-'||(n*2))::uuid,n,true
+ FROM generate_series(1,36) n;
+
+ p:=public.preview_match_schedule(tid,'Fase de Grupos',1,d,2);
+ PERFORM pg_temp.check_true(jsonb_array_length(p->'rows')=36,'Pending group games were lost');
+ PERFORM pg_temp.check_true((p->'daily_targets'->>d::text)::int=6,'Minimum per group did not adjust the overall target');
+ PERFORM pg_temp.check_true((SELECT count(*)=6 AND count(DISTINCT x->>'grupo')=6
+  FROM jsonb_array_elements(p->'rows') x WHERE x->>'data_partida'=d::text),'First day omitted a group that could play');
+ inserted:=public.save_automatic_match_schedule(tid,'Fase de Grupos',1,d,2,p->>'token',p->'rows');
+ PERFORM pg_temp.check_true(inserted=36,'Generated group target required a manual override');
+ DELETE FROM match_schedule WHERE tournament_id=tid;
+
+ p:=public.preview_match_schedule(tid,'Fase de Grupos',1,d,100);
+ PERFORM pg_temp.check_true(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'rows') x
+  GROUP BY x->>'data_partida',x->>'grupo' HAVING count(*)>4),'Suggested more than four games in a group per day');
+ PERFORM pg_temp.check_true(NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p->'rows') x
+  GROUP BY x->>'data_partida',x->>'horario' HAVING count(*)>2),'Suggested more than two games in one slot');
+ PERFORM pg_temp.check_true((SELECT max(x->>'horario')='22:00' AND max(x->>'data_partida')>d::text
+  FROM jsonb_array_elements(p->'rows') x),'Filled day did not stop at 22:00 and spill into another day');
+ inserted:=tournament_security.apply_match_schedule(tid,'Fase de Grupos',1,d,2,NULL,NULL);
+ PERFORM pg_temp.check_true(inserted=36,'Scheduled draw path rejected the adjusted group target');
+END $$;
+
 -- Execute the real delayed-draw worker, including its pairing and status updates.
 INSERT INTO players(id,tournament_id,nome_completo,preferencia_horarios) VALUES('40000000-0000-0000-0000-000000000012','30000000-0000-0000-0000-000000000002','D','Noite');
 INSERT INTO scheduled_draws(id,tournament_id,fase,mode,scheduled_at,match_start_date,matches_per_day)

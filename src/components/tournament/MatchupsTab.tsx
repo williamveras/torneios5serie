@@ -759,7 +759,7 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
 
           <div className="space-y-3">
             <label className="flex items-center gap-2"><Checkbox checked={autoScheduleDraw} onCheckedChange={v => setAutoScheduleDraw(v === true)} />Programar os horários das partidas após o sorteio</label>
-            {autoScheduleDraw && <><ScheduleOptionsFields prefix="draw-matches" value={drawMatchOptions} onChange={setDrawMatchOptions} /><p className="text-sm text-muted-foreground">Horário de Brasília. As preferências serão consideradas, inclusive com meio-termo ou fim de semana quando necessário. A programação será salva automaticamente junto com o sorteio, respeitando o limite diário. Você poderá realocar depois.</p></>}
+            {autoScheduleDraw && <><ScheduleOptionsFields prefix="draw-matches" value={drawMatchOptions} onChange={setDrawMatchOptions} /><p className="text-sm text-muted-foreground">Os jogos serão programados após o sorteio, até as 22h de Brasília. Na fase de grupos, o total diário pode aumentar para encaixar um jogo de cada grupo com partidas pendentes e horário disponível, com até 4 jogos por grupo por dia. Você poderá realocar depois.</p></>}
           </div>
 
           {/* Pending scheduled draws */}

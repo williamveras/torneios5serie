@@ -134,6 +134,15 @@ function parseWinnerLine(line: string): string | null {
   return m ? m[1].trim() : null;
 }
 
+function parseCompactResult(line: string) {
+  const match = line.match(/^(.+?)\s+(?:ganhou|ganharam|venceu|venceram)\s+de\s+(-?\d+)\s+a\s+(-?\d+)\s+de\s+(.+?)\s*[.!?]*$/i);
+  if (!match) return null;
+  return [
+    { name: match[1].trim(), score: Number(match[2]) },
+    { name: match[4].trim(), score: Number(match[3]) },
+  ];
+}
+
 // Extrai data no formato dd/mm (aceita d/m, 8/08, etc.). Ignora anos se vierem juntos.
 function extractDate(line: string): string | undefined {
   // Evita capturar pontuações "10/8" que estejam dentro de "X: 10/8" (linha de score).
@@ -184,11 +193,18 @@ export function parseResultsText(
     .map((l) => l.replace(/^pontua[cç][oõ]es?\s*:?\s*/i, "").trim())
     .filter((l) => l.length > 0);
 
-  interface RawBlock { lines: string[]; data?: string; horario?: string; desist?: string[] }
+  interface RawBlock { lines: string[]; data?: string; horario?: string; desist?: string[]; compact?: NonNullable<ReturnType<typeof parseCompactResult>> }
   const blocks: RawBlock[] = [];
   let current: RawBlock = { lines: [] };
 
   for (const line of lines) {
+    const compact = parseCompactResult(line);
+    if (compact) {
+      if (current.lines.length > 0) blocks.push(current);
+      blocks.push({ lines: [], data: current.data, horario: current.horario, compact });
+      current = { lines: [] };
+      continue;
+    }
     // Desistência: "Fulano desistente." / "Fulano: 12 (desistente)" / "Fulano desistiu".
     if (/desist/i.test(line)) {
       const cleaned = line
@@ -235,8 +251,8 @@ export function parseResultsText(
 
   for (const block of blocks) {
     const errors: string[] = [];
-    const scoreLines = block.lines.map(parseScoreLine).filter(Boolean) as { name: string; score: number }[];
-    const winnerLine = block.lines.map(parseWinnerLine).find(Boolean) || undefined;
+    const scoreLines = block.compact ?? block.lines.map(parseScoreLine).filter(score => score !== null);
+    const winnerLine = block.compact?.[0].name ?? block.lines.map(parseWinnerLine).find(Boolean) ?? undefined;
 
 
     if (scoreLines.length < 2) {
@@ -338,7 +354,7 @@ export function parseResultsText(
     // W.O.: se um lado tem 0 e o outro > 0, o lado com 0 sofreu W.O.
     // Isso força o vencedor a ser o lado com pontuação, independente de lowerWins.
     let woIdx = -1;
-    if (resolved.length === 2) {
+    if (!block.compact && resolved.length === 2) {
       const s0 = resolved[0].score;
       const s1 = resolved[1].score;
       if (s0 === 0 && s1 > 0) { woIdx = 0; winnerIdx = 1; }

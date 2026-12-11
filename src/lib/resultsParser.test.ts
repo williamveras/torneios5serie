@@ -40,3 +40,32 @@ describe("importação de resultados de duplas", () => {
   expect(result.players.every(p=>p.playerId)).toBe(false);
  });
 });
+
+describe("importação de placares em uma linha", () => {
+  const players = [
+    { id: "winner", nome_completo: "Matheus", nick_playroom: "matheusraeski", grupo: "5" },
+    { id: "opponent", nome_completo: "Mandrake", nick_playroom: "mandrackaos", grupo: "5" },
+  ];
+
+  it("detecta o grupo e usa o vencedor declarado no texto", () => {
+    const [result] = parseResultsText("matheusraeski ganhou de 20 a 12 de mandrackaos!", players, { lowerWins: true });
+    expect(result.errors).toEqual([]);
+    expect(result.grupo).toBe("5");
+    expect(result.players.map(p => [p.playerId, p.pontosMesa, p.pontosJogo])).toEqual([
+      ["winner", 20, 3], ["opponent", 12, 0],
+    ]);
+  });
+
+  it("reconhece vários resultados e aceita zero como pontuação de mesa", () => {
+    const results = parseResultsText("08/08 16:00\nmandrackaos venceu de 8 a 0 de MATHEUSRAESKI.\nmatheusraeski ganhou de 20 a 12 de mandrackaos!", players);
+    expect(results).toHaveLength(2);
+    expect(results[0]).toMatchObject({ data: "08/08", horario: "16:00", errors: [] });
+    expect(results[0].players[1]).toMatchObject({ playerId: "winner", pontosMesa: 0, pontosJogo: 0, penalidade: undefined });
+    expect(results[1].data).toBeUndefined();
+  });
+
+  it("mantém a validação de jogadores de grupos diferentes", () => {
+    const [result] = parseResultsText("matheusraeski ganhou de 20 a 12 de mandrackaos!", [players[0], { ...players[1], grupo: "6" }]);
+    expect(result.errors.join()).toContain("grupos diferentes");
+  });
+});

@@ -279,6 +279,9 @@ export default function ImportResultsDialog({ open, onOpenChange, tournamentId, 
             <p className="text-xs text-muted-foreground mt-1">
               Você pode colar várias partidas, separadas por linha em branco. Data (dd/mm) e horário (hh:mm) são detectados automaticamente se estiverem no texto. O grupo é detectado pelo jogador.
             </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Também pode colar uma partida por linha no formato “Lyly01 ganhou de 26 a 17 de princesinha!”.
+            </p>
           </div>
 
 

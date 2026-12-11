@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-export type AccountAccess = { status: "pending" | "approved" | "rejected"; is_admin: boolean };
+export type AccountAccess = { status: "pending" | "approved" | "rejected"; is_admin: boolean; can_manage_whatsapp: boolean };
 export function useAccountAccess(userId?: string) {
   return useQuery({
     queryKey: ["account-access", userId], enabled: !!userId, staleTime: 0,

@@ -80,7 +80,7 @@ def connected():
     return isinstance(state, dict) and state.get("status") is True
 
 
-def account_is_admin(authorization):
+def can_manage_whatsapp(authorization):
     if not authorization.startswith("Bearer ") or len(authorization) > 8192:
         return False
     try:
@@ -89,7 +89,7 @@ def account_is_admin(authorization):
         if error.code in (400, 401, 403):
             return False
         raise
-    return isinstance(account, dict) and account.get("status") == "approved" and account.get("is_admin") is True
+    return isinstance(account, dict) and account.get("status") == "approved" and account.get("can_manage_whatsapp") is True
 
 
 def pairing_state():
@@ -146,8 +146,8 @@ class PairingHandler(BaseHTTPRequestHandler):
             self.respond(403)
             return
         try:
-            if not account_is_admin(self.headers.get("Authorization", "")):
-                self.respond(403, {"error": "Acesso restrito ao administrador central."})
+            if not can_manage_whatsapp(self.headers.get("Authorization", "")):
+                self.respond(403, {"error": "Sua conta não tem permissão para conectar o WhatsApp dos lembretes."})
                 return
             if start:
                 with self.lock:

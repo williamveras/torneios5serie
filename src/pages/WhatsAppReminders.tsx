@@ -12,7 +12,7 @@ type PairingState = { connected: boolean; qr?: string | null };
 
 async function getPairing(start = false): Promise<PairingState> {
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error("Entre com a conta de administrador central.");
+  if (!session) throw new Error("Entre com uma conta autorizada a conectar o WhatsApp.");
   const response = await fetch(`${endpoint}/${start ? "pair" : "status"}`, {
     method: start ? "POST" : "GET",
     cache: "no-store",
@@ -26,7 +26,7 @@ async function getPairing(start = false): Promise<PairingState> {
 export default function WhatsAppReminders() {
   const { user, loading } = useAuth();
   const access = useAccountAccess(user?.id);
-  const canManage = access.data?.status === "approved" && access.data.is_admin;
+  const canManage = access.data?.status === "approved" && access.data.can_manage_whatsapp;
   const [showPairing, setShowPairing] = useState(false);
   const client = useQueryClient();
   const key = ["whatsapp-reminders", user?.id];
@@ -48,7 +48,7 @@ export default function WhatsAppReminders() {
   if (!user) return <Navigate to="/auth" replace />;
   return <main className="mx-auto max-w-xl space-y-4 p-6">
     <Link to="/admin" className="underline">Voltar ao painel</Link>
-    {!canManage ? <p role="alert">Acesso restrito ao administrador central.</p> : <Card>
+    {!canManage ? <p role="alert">Sua conta não tem permissão para conectar o WhatsApp dos lembretes.</p> : <Card>
       <CardHeader><CardTitle>WhatsApp dos lembretes de partidas</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <p>Este número envia os lembretes dos três sites aproximadamente três horas antes das partidas.</p>

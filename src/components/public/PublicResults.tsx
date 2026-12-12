@@ -1,3 +1,4 @@
+import { brasiliaDate, brasiliaDateTime } from "@/lib/brasiliaTime";
 import PublicResultNotes from "./PublicResultNotes";
 import { uniqueResultNotes } from "@/lib/resultNotes";
 import { t as tr, usePublicLanguage, localeCode } from "@/lib/publicI18n";
@@ -34,6 +35,7 @@ interface ModeratorLite {
 interface Props {
     mainFases?: string[] | null;
     results: MatchResult[];
+    schedules?: Tables<"match_schedule">[];
     players: PlayerLite[];
     matchups?: Matchup[];
     phaseStatuses: PhaseStatus[];
@@ -45,6 +47,8 @@ interface Props {
 interface Confronto {
     key: string;
     created_at: string;
+    displayDate: Date;
+    displayTime: string;
     fase: string;
     grupo: string;
     rodada: number;
@@ -112,7 +116,22 @@ const formatDayLabel = (d: Date) => {
     const weekday = new Intl.DateTimeFormat(localeCode(), { timeZone: TZ, weekday: "long" }).format(d);
     return tr("Jogos de {0} ({1}/{2})", { "0": weekday, "1": p.day, "2": p.month });
 };
-export default function PublicResults({ mainFases, results, players, matchups = [], phaseStatuses, moderators, viewMode = "list", defaultExpanded = false, teamMembers = {} }: Props) {
+function gameDate(value: string | null | undefined, reference: Date) {
+    if (!value) return null;
+    if (value.includes("-")) return brasiliaDateTime(value, "12:00");
+    const parts = value.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
+    if (!parts) return null;
+    const [, day, month, year] = parts;
+    const baseYear = Number(brasiliaDate(reference).slice(0, 4));
+    // Results usually store only DD/MM. Use the closest year across New Year's Day.
+    const years = year ? [Number(year)] : [baseYear, baseYear - 1, baseYear + 1];
+    const distance = (date: Date) => Math.abs(date.getTime() - reference.getTime());
+    return years.map(y => brasiliaDateTime(`${y}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`, "12:00"))
+        .filter((date): date is Date => date !== null)
+        .sort((a, b) => distance(a) - distance(b))[0] ?? null;
+}
+
+export default function PublicResults({ schedules, mainFases, results, players, matchups = [], phaseStatuses, moderators, viewMode = "list", defaultExpanded = false, teamMembers = {} }: Props) {
     usePublicLanguage();
     const activeFase = useMemo(() => getActivePublicPhase(phaseStatuses, mainFases), [phaseStatuses, mainFases]);
     const availableFases = useMemo(() => {
@@ -187,6 +206,8 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                 map.set(key, {
                     key,
                     created_at: r.created_at,
+                    displayDate: new Date(r.created_at),
+                    displayTime: formatTime(new Date(r.created_at)),
                     fase,
                     grupo: r.grupo,
                     rodada: r.rodada,
@@ -195,8 +216,33 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                 });
             }
         }
-        return Array.from(map.values()).sort((a, b) => b.created_at.localeCompare(a.created_at));
-    }, [rodadaFiltered]);
+        const rows = Array.from(map.values());
+        // The administrative statistics view uses the time the result was posted.
+        if (!schedules) return rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const byPair = new Map<string, typeof schedules>();
+        for (const slot of schedules) {
+            const key = pairKey(slot.player1_id, slot.player2_id);
+            const entries = byPair.get(key) ?? [];
+            entries.push(slot);
+            byPair.set(key, entries);
+        }
+        for (const row of rows) {
+            const [a, b] = row.players;
+            const slots = b ? byPair.get(pairKey(a.player_id, b.player_id)) ?? [] : [];
+            const candidates = slots.filter(slot => isGroupPhase(row.fase)
+                ? slot.grupo === row.grupo && slot.rodada === row.rodada
+                : slot.grupo === row.fase);
+            const slot = candidates.length === 1 ? candidates[0] : undefined;
+            const scheduled = gameDate(slot?.data_partida, row.displayDate);
+            const date = row.players.find(player => player.data_partida)?.data_partida;
+            const time = row.players.find(player => player.horario)?.horario || slot?.horario;
+            row.displayDate = gameDate(date, scheduled ?? row.displayDate) ?? scheduled
+                ?? brasiliaDateTime(brasiliaDate(row.displayDate), "12:00") ?? row.displayDate;
+            row.displayTime = time ? time.slice(0, 5) : "";
+        }
+        return rows.sort((a, b) => b.displayDate.getTime() - a.displayDate.getTime()
+            || b.displayTime.localeCompare(a.displayTime) || b.created_at.localeCompare(a.created_at));
+    }, [rodadaFiltered, schedules]);
     // Compute grouping key for each confronto: rodada (group phase) or mesa (non-group)
     const confrontoGroupKey = (c: Confronto): number => {
         if (isFaseDeGrupos)
@@ -215,7 +261,7 @@ export default function PublicResults({ mainFases, results, players, matchups = 
             confrontos: Confronto[];
         }>>();
         for (const c of confrontos) {
-            const d = new Date(c.created_at);
+            const d = c.displayDate;
             const dayKey = formatDayKey(d);
             const gk = confrontoGroupKey(c);
             let dayMap = rodMap.get(gk);
@@ -322,7 +368,7 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                                   </TableHeader>
                                   <TableBody>
                                     {dia.confrontos.flatMap(c => {
-                                    const horaPostagem = formatTime(new Date(c.created_at));
+                                    const hora = c.displayTime || tr("Não informado");
                                     const mod = moderatorName(c.registered_by);
                                     return [...c.players.map((r, idx) => (<TableRow key={r.id} className={idx === 0 ? "border-t-2" : ""}>
                                           {idx === 0 && (<TableCell rowSpan={c.players.length} className={`align-top font-medium ${noWrapText}`}>
@@ -337,7 +383,7 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                                             {tr(r.penalidades)}
                                           </TableCell>
                                           {idx === 0 && (<TableCell rowSpan={c.players.length} className={`align-top ${noWrapText}`}>{mod}</TableCell>)}
-                                          {idx === 0 && (<TableCell rowSpan={c.players.length} className={`align-top tabular-nums ${noWrapText}`}>{horaPostagem}</TableCell>)}
+                                          {idx === 0 && (<TableCell rowSpan={c.players.length} className={`align-top tabular-nums ${noWrapText}`}>{hora}</TableCell>)}
                                         </TableRow>)), ...(uniqueResultNotes(c.players).length ? [<TableRow key={`${c.key}-notes`}><TableCell colSpan={8}><PublicResultNotes results={c.players} /></TableCell></TableRow>] : [])];
                                 })}
                                   </TableBody>
@@ -358,9 +404,9 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                                     const nome2 = p2 ? displayName(p2.player_id) : null;
                                     const tituloConfronto = incompleto
                                         ? tr("{0} (registro avulso) \u2014 rodada {1}, grupo {2}", { "0": nome1, "1": c.rodada, "2": c.grupo }) : tr("{0} x {1}, rodada {2}, grupo {3}", { "0": nome1, "1": nome2, "2": c.rodada, "3": c.grupo });
-                                    const horaPostagem = formatTime(new Date(c.created_at));
+                                    const hora = c.displayTime || tr("Não informado");
                                     return (<li key={c.key}>
-                                      <article aria-label={tr("Confronto {0}, postado \u00E0s {1}", { "0": tituloConfronto, "1": horaPostagem })}>
+                                      <article aria-label={schedules ? `${tituloConfronto}, ${tr("Horário")} ${hora}` : tr("Confronto {0}, postado \u00E0s {1}", { "0": tituloConfronto, "1": hora })}>
                                         <Card>
                                           <CardContent className="p-3 min-[360px]:p-4">
                                             <header className="mb-3">
@@ -368,7 +414,7 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                                                 <span className="public-line-content">{keepTogether(tituloConfronto)}</span>
                                               </h4>
                                               <p className={`text-sm text-muted-foreground mt-1 ${scrollLine}`}>
-                                                <span className="public-line-content">{keepTogether(tr("Moderação:"))} <span className="font-medium text-foreground">{keepTogether(moderatorName(c.registered_by))}</span>.</span>
+                                                <span className="public-line-content">{keepTogether(tr("Moderação:"))} <span className="font-medium text-foreground">{keepTogether(moderatorName(c.registered_by))}</span>.{schedules && ` ${tr("Horário")} ${hora}`}</span>
                                               </p>
                                             </header>
                                             <ul className="space-y-2 min-w-0">
@@ -410,7 +456,7 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                     confrontos: Confronto[];
                 }>();
                 for (const c of confrontos) {
-                    const d = new Date(c.created_at);
+                    const d = c.displayDate;
                     const dk = formatDayKey(d);
                     const ex = dayMap.get(dk);
                     if (ex)
@@ -440,7 +486,7 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                             </TableHeader>
                             <TableBody>
                               {dia.confrontos.flatMap(c => {
-                            const horaPostagem = formatTime(new Date(c.created_at));
+                            const hora = c.displayTime || tr("Não informado");
                             const mod = moderatorName(c.registered_by);
                             const mesaNum = c.players.length >= 2
                                 ? mesaMap.get(pairKey(c.players[0].player_id, c.players[1].player_id))
@@ -460,7 +506,7 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                                       {tr(r.penalidades)}
                                     </TableCell>
                                     {idx === 0 && (<TableCell rowSpan={c.players.length} className={`align-top ${noWrapText}`}>{mod}</TableCell>)}
-                                    {idx === 0 && (<TableCell rowSpan={c.players.length} className={`align-top tabular-nums ${noWrapText}`}>{horaPostagem}</TableCell>)}
+                                    {idx === 0 && (<TableCell rowSpan={c.players.length} className={`align-top tabular-nums ${noWrapText}`}>{hora}</TableCell>)}
                                   </TableRow>)), ...(uniqueResultNotes(c.players).length ? [<TableRow key={`${c.key}-notes`}><TableCell colSpan={8}><PublicResultNotes results={c.players} /></TableCell></TableRow>] : [])];
                         })}
                             </TableBody>
@@ -481,14 +527,14 @@ export default function PublicResults({ mainFases, results, players, matchups = 
                             const mesaLabel = mesa ? tr("Mesa {0}", { "0": mesa }) : tr("Mesa \u2014");
                             const tituloConfronto = incompleto
                                 ? tr("{0}: {1} (registro avulso)", { "0": mesaLabel, "1": nome1 }) : `${mesaLabel}: ${nome1} x ${nome2}`;
-                            const horaPostagem = formatTime(new Date(c.created_at));
+                            const hora = c.displayTime || tr("Não informado");
                             return (<AccordionItem key={c.key} value={c.key} className="border rounded-md bg-card">
                                 <AccordionTrigger className="px-4 py-3 hover:no-underline text-left">
                                   <span className="text-base font-semibold">{keepTogether(tituloConfronto)}</span>
                                 </AccordionTrigger>
                                 <AccordionContent className="px-3 pb-4 min-[360px]:px-4">
                                   <p className={`text-sm text-muted-foreground mb-3 ${scrollLine}`}>
-                                    <span className="public-line-content">{keepTogether(tr("Moderação:"))} <span className="font-medium text-foreground">{keepTogether(moderatorName(c.registered_by))}</span>. {keepTogether(tr("Postado \u00E0s {0}.", { "0": horaPostagem }))}</span>
+                                    <span className="public-line-content">{keepTogether(tr("Moderação:"))} <span className="font-medium text-foreground">{keepTogether(moderatorName(c.registered_by))}</span>. {keepTogether(schedules ? `${tr("Horário")} ${hora}` : tr("Postado \u00E0s {0}.", { "0": hora }))}</span>
                                   </p>
                                   <ul className="space-y-2 min-w-0">
                                     {c.players.map(r => {

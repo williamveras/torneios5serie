@@ -55,6 +55,36 @@ BEGIN
  msg:=public.claim_whatsapp_match_reminder();
  IF msg->>'schedule_id' IS DISTINCT FROM sid::text OR msg->>'language' IS DISTINCT FROM 'fr'
   THEN RAISE EXCEPTION 'Regular reminder lost the new communication preference'; END IF;
+ PERFORM public.finish_whatsapp_match_reminder(sid,msg->>'phone',(msg->>'match_at')::timestamptz,'failed');
+ IF public.claim_whatsapp_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Immediate WhatsApp retry'; END IF;
+ UPDATE tournament_security.whatsapp_reminder_deliveries SET next_attempt=now() WHERE schedule_id=sid;
+ msg:=public.claim_whatsapp_match_reminder();
+ IF msg IS NULL THEN RAISE EXCEPTION 'Missing WhatsApp retry'; END IF;
+ PERFORM public.finish_whatsapp_match_reminder(sid,msg->>'phone',(msg->>'match_at')::timestamptz,'failed');
+ UPDATE tournament_security.whatsapp_reminder_deliveries SET next_attempt=now() WHERE schedule_id=sid;
+ IF public.claim_whatsapp_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Third WhatsApp attempt'; END IF;
+ UPDATE public.match_schedule SET data_partida=(initial_time-interval '2 hours')::date,
+  horario=(initial_time-interval '2 hours')::time WHERE id=sid;
+ msg:=public.claim_whatsapp_match_reminder();
+ IF msg IS NULL THEN RAISE EXCEPTION 'Missed reminder after reconnection'; END IF;
+ PERFORM public.finish_whatsapp_match_reminder(sid,msg->>'phone',(msg->>'match_at')::timestamptz,'uncertain');
+ IF public.claim_whatsapp_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Uncertain delivery repeated'; END IF;
+ msg:=public.claim_email_match_reminder();
+ IF msg IS NULL THEN RAISE EXCEPTION 'Missing email reminder'; END IF;
+ PERFORM public.finish_email_match_reminder(sid,(msg->>'recipient_id')::uuid,(msg->>'match_at')::timestamptz,'failed');
+ msg:=public.claim_email_match_reminder();
+ IF msg IS NULL THEN RAISE EXCEPTION 'First failure blocked opponent'; END IF;
+ PERFORM public.finish_email_match_reminder(sid,(msg->>'recipient_id')::uuid,(msg->>'match_at')::timestamptz,'accepted');
+ UPDATE tournament_security.email_reminder_deliveries SET next_attempt=now() WHERE schedule_id=sid;
+ msg:=public.claim_email_match_reminder();
+ IF msg IS NULL THEN RAISE EXCEPTION 'Missing email retry'; END IF;
+ PERFORM public.finish_email_match_reminder(sid,(msg->>'recipient_id')::uuid,(msg->>'match_at')::timestamptz,'failed');
+ UPDATE tournament_security.email_reminder_deliveries SET next_attempt=now() WHERE schedule_id=sid;
+ IF public.claim_email_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Third email attempt'; END IF;
+ UPDATE public.match_schedule SET data_partida=(initial_time-interval '4 hours')::date,
+  horario=(initial_time-interval '4 hours')::time WHERE id=sid;
+ IF public.claim_whatsapp_match_reminder() IS NOT NULL OR public.claim_email_match_reminder() IS NOT NULL
+  THEN RAISE EXCEPTION 'Past game selected'; END IF;
  IF has_function_privilege('authenticated','public.claim_whatsapp_match_reschedule()','EXECUTE')
   OR has_function_privilege('anon','public.claim_whatsapp_match_reschedule()','EXECUTE') THEN RAISE EXCEPTION 'Private recipient selection exposed'; END IF;
 END $$;

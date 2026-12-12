@@ -225,8 +225,9 @@ def send_pending(status_only=False):
             result = "accepted" if isinstance(reply, dict) and reply.get("status") == "success" and reply.get("response") else "failed"
         except HTTPError as error:
             result = "failed" if 400 <= error.code < 500 else "uncertain"
-        except (URLError, TimeoutError, ValueError):
-            pass
+            print(f"WhatsApp schedule={row['schedule_id']} HTTP={error.code}", file=sys.stderr)
+        except (URLError, TimeoutError, ValueError) as error:
+            print(f"WhatsApp schedule={row['schedule_id']} error={type(error).__name__}", file=sys.stderr)
         if row.get("event_id"):
             service_rpc("finish_whatsapp_match_reschedule", {
                 "_event_id": row["event_id"], "_phone": row["phone"], "_status": result,

@@ -165,6 +165,40 @@ def service_rpc(name, payload):
     return json_request(SUPABASE_RPC + name, key, payload, key)
 
 
+WO_COPY = {
+    "pt": (
+        "Foi registrada uma penalidade de W.O. por não comparecimento.",
+        "Sua dupla recebeu uma penalidade de W.O. por não comparecimento. Combine o pagamento com sua dupla e o moderador para evitar duplicidade.",
+        "Para continuar no torneio e participar dos demais jogos da rodada, pague a multa de R$ 10,00 até o fim desta rodada.",
+        "Chave Pix", "Envie o comprovante ao moderador Leandro Batista.",
+    ),
+    "en": (
+        "A walkover (W.O.) penalty was recorded for your absence.",
+        "Your team received a walkover (W.O.) penalty for a no-show. Coordinate payment with your partner and the moderator to avoid duplicate payments.",
+        "To stay in the tournament and play the remaining matches of this round, pay the R$ 10,00 fine by the end of this round.",
+        "Pix key", "Send proof of payment to moderator Leandro Batista.",
+    ),
+    "es": (
+        "Se registró una penalización por incomparecencia (W.O.).",
+        "Tu equipo recibió una penalización por incomparecencia (W.O.). Coordina el pago con tu compañero y el moderador para evitar pagos duplicados.",
+        "Para seguir en el torneo y jugar los demás partidos de la ronda, paga la multa de R$ 10,00 antes de que termine esta ronda.",
+        "Clave Pix", "Envía el comprobante al moderador Leandro Batista.",
+    ),
+    "fr": (
+        "Une pénalité pour absence (W.O.) a été enregistrée.",
+        "Votre équipe a reçu une pénalité pour absence (W.O.). Coordonnez le paiement avec votre partenaire et le modérateur pour éviter un double paiement.",
+        "Pour rester dans le tournoi et jouer les autres matchs de ce tour, réglez l’amende de R$ 10,00 avant la fin de ce tour.",
+        "Clé Pix", "Envoyez le justificatif de paiement au modérateur Leandro Batista.",
+    ),
+    "it": (
+        "È stata registrata una penalità per mancata presentazione (W.O.).",
+        "La tua squadra ha ricevuto una penalità per mancata presentazione (W.O.). Concorda il pagamento con il tuo compagno e il moderatore per evitare doppi pagamenti.",
+        "Per restare nel torneo e giocare le altre partite del turno, paga la multa di R$ 10,00 entro la fine di questo turno.",
+        "Chiave Pix", "Invia la ricevuta al moderatore Leandro Batista.",
+    ),
+}
+
+
 def message_text(row):
     def clean(value):
         return " ".join(value.replace("*", "").split())
@@ -172,6 +206,11 @@ def message_text(row):
     if language not in WHATSAPP_COPY:
         language = "pt"
     copy = WHATSAPP_COPY[language]
+    if row.get("notice_id"):
+        single, team, instructions, label, receipt = WO_COPY[language]
+        return (f"*{clean(row['brand'])}*\n{clean(row['tournament'])}\n\n"
+                f"{team if row.get('is_team') else single}\n\n{instructions}\n\n"
+                f"{label}:\n{row['pix']}\n\n{receipt}\n\n{copy['footer']}")
 
     def format_time(value):
         if not value:
@@ -209,26 +248,34 @@ def send_pending(status_only=False):
     if status_only:
         print("WhatsApp central: conectado")
         return
+    wo_left = 5
     reschedules_left = 10
     for _ in range(25):
-        row = service_rpc("claim_whatsapp_match_reschedule", {}) if reschedules_left else None
+        row = service_rpc("claim_whatsapp_wo", {}) if wo_left else None
         if row:
-            reschedules_left -= 1
+            wo_left -= 1
         else:
-            reschedules_left = 0
+            wo_left = 0
+            row = service_rpc("claim_whatsapp_match_reschedule", {}) if reschedules_left else None
+            reschedules_left = reschedules_left - 1 if row else 0
+        if not row:
             row = service_rpc("claim_whatsapp_match_reminder", {})
         if not row:
             break
         result = "uncertain"
+        reference = row.get("notice_id") or row["schedule_id"]
         try:
             reply = wpp("send-message", {"phone": row["phone"], "isGroup": False, "message": message_text(row)})
             result = "accepted" if isinstance(reply, dict) and reply.get("status") == "success" and reply.get("response") else "failed"
         except HTTPError as error:
             result = "failed" if 400 <= error.code < 500 else "uncertain"
-            print(f"WhatsApp schedule={row['schedule_id']} HTTP={error.code}", file=sys.stderr)
+            print(f"WhatsApp id={reference} HTTP={error.code}", file=sys.stderr)
         except (URLError, TimeoutError, ValueError) as error:
-            print(f"WhatsApp schedule={row['schedule_id']} error={type(error).__name__}", file=sys.stderr)
-        if row.get("event_id"):
+            print(f"WhatsApp id={reference} error={type(error).__name__}", file=sys.stderr)
+        if row.get("notice_id"):
+            service_rpc("finish_whatsapp_wo", {"_notice_id": reference, "_status": result})
+            print(f"WhatsApp WO notice={reference} status={result}")
+        elif row.get("event_id"):
             service_rpc("finish_whatsapp_match_reschedule", {
                 "_event_id": row["event_id"], "_phone": row["phone"], "_status": result,
             })

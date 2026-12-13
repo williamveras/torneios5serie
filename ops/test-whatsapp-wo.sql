@@ -1,0 +1,55 @@
+BEGIN;
+DO $$ BEGIN ASSERT current_database()='torneios_safety_test'; END $$;
+UPDATE public.organizations SET slug='fixture-'||id WHERE slug='torneios-quinta-serie';
+DO $$
+DECLARE owner_id uuid:=gen_random_uuid(); org_id uuid:=gen_random_uuid(); tid uuid:=gen_random_uuid();
+ a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); ra uuid:=gen_random_uuid(); rb uuid:=gen_random_uuid();
+ msg jsonb; key_id uuid:=gen_random_uuid();
+BEGIN
+ INSERT INTO auth.users(id,email) VALUES(owner_id,'wo@safety.invalid');
+ INSERT INTO public.organizations(id,nome,slug,created_by) VALUES(org_id,'Fixture','torneios-quinta-serie',owner_id);
+ INSERT INTO public.tournaments(id,nome,created_by,organization_id,data_inicio) VALUES(tid,'Fixture match',owner_id,org_id,current_date);
+ INSERT INTO public.players(id,tournament_id,nome_completo,whatsapp,email,communication_language)
+ VALUES(a,tid,'Player 1','+351900000000','player1@safety.invalid','en'),(b,tid,'Player 2','+351900000001','player2@safety.invalid','pt');
+ INSERT INTO tournament_security.whatsapp_player_consent(player_id,phone) VALUES(a,'351900000000');
+ INSERT INTO public.match_results(id,tournament_id,player_id,fase,grupo,rodada,pontos_jogo,pontos_mesa,penalidades)
+ VALUES(ra,tid,a,'Fase de Grupos','1',1,0,0,'W.O'),(rb,tid,b,'Fase de Grupos','1',1,0,0,'Sem penalidades');
+ INSERT INTO tournament_security.whatsapp_wo_config VALUES(org_id,key_id);
+ UPDATE public.match_results SET penalidades='W.O.' WHERE id IN (ra,rb);
+ ASSERT NOT EXISTS(SELECT FROM tournament_security.whatsapp_wo_notices WHERE result_id IN (ra,rb));
+ UPDATE public.match_results SET penalidades='Eliminado por W.O' WHERE id=ra;
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+ UPDATE public.match_results SET penalidades='W.O' WHERE id=ra;
+ UPDATE public.match_results SET penalidades='Sem penalidades' WHERE id=ra;
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+ UPDATE public.match_results SET penalidades='W.O' WHERE id=ra;
+ UPDATE public.organizations SET slug='another-org' WHERE id=org_id;
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+ UPDATE public.organizations SET slug='torneios-quinta-serie' WHERE id=org_id;
+ msg:=public.claim_whatsapp_wo();
+ ASSERT msg->>'phone'='351900000000' AND msg->>'language'='en' AND msg->>'pix'=key_id::text;
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+ PERFORM public.finish_whatsapp_wo((msg->>'notice_id')::uuid,'failed');
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+ UPDATE tournament_security.whatsapp_wo_notices SET next_attempt=now() WHERE result_id=ra;
+ ASSERT public.claim_whatsapp_wo()=msg;
+ PERFORM public.finish_whatsapp_wo((msg->>'notice_id')::uuid,'failed');
+ UPDATE tournament_security.whatsapp_wo_notices SET next_attempt=now() WHERE result_id=ra;
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+ ASSERT NOT has_function_privilege('authenticated','public.claim_whatsapp_wo()','execute');
+ UPDATE public.match_results SET penalidades='Sem penalidades' WHERE id=rb;
+ UPDATE public.players SET is_team=true WHERE id=b;
+ INSERT INTO public.team_members(team_id,member_nome,member_whatsapp,position)
+ VALUES(b,'One','+351900000002',1),(b,'Two','+351900000003',2);
+ INSERT INTO tournament_security.whatsapp_member_consent(member_id,phone)
+ SELECT id,tournament_security.reminder_phone(member_whatsapp) FROM public.team_members WHERE team_id=b;
+ UPDATE public.match_results SET penalidades='W.O' WHERE id=rb;
+ ASSERT (SELECT count(*) FROM tournament_security.whatsapp_wo_notices WHERE result_id=rb)=2;
+ DELETE FROM tournament_security.whatsapp_member_consent WHERE phone='351900000003';
+ msg:=public.claim_whatsapp_wo();
+ ASSERT msg->>'phone'='351900000002' AND (msg->>'is_team')::boolean;
+ PERFORM public.finish_whatsapp_wo((msg->>'notice_id')::uuid,'accepted');
+ UPDATE public.match_results SET penalidades='W.O.' WHERE id=rb;
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+END $$;
+ROLLBACK;

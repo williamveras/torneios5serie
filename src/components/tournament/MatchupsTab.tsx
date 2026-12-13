@@ -2,7 +2,7 @@ import { brasiliaDateTime, BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import AutomaticSchedule, { ScheduleOptionsFields, validScheduleOptions } from "./AutomaticSchedule";
 import { useEffect, useMemo, useState } from "react";
 import { getPlayerDisplayName, getPlayerNickForStandings } from "@/lib/playerDisplay";
-import { fetchAllMatchResults } from "@/lib/fetchAll";
+import { fetchAllMatchResults, fetchCalendarRows } from "@/lib/fetchAll";
 import { computeQualifiers, computePhaseWinnerIds, isOutOfTournament } from "@/lib/qualifiers";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -170,12 +170,9 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
   }
 
   async function fetchMatchups() {
-    const { data } = await supabase
-      .from("matchups")
-      .select("*")
-      .eq("tournament_id", tournamentId)
-      .order("created_at");
-    if (data) setMatchups(data);
+    const { data, error } = await fetchCalendarRows("matchups", tournamentId);
+    if (error) toast.error("Não foi possível carregar os confrontos.");
+    else setMatchups(data);
   }
 
   async function fetchScheduledDraws() {
@@ -196,11 +193,9 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
   }
 
   async function fetchSchedules() {
-    const { data } = await supabase
-      .from("match_schedule")
-      .select("id,player1_id,player2_id,grupo,data_partida,horario,observacao,rodada,matchup_id")
-      .eq("tournament_id", tournamentId);
-    if (data) setSchedules(data as any);
+    const { data, error } = await fetchCalendarRows("match_schedule", tournamentId);
+    if (error) toast.error("Não foi possível carregar a agenda.");
+    else setSchedules(data);
   }
 
   // Lookup schedule by matchup (same pair + same grupo/fase)
@@ -373,7 +368,7 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
     setDrafts(newDrafts);
     const valid = newDrafts.filter((d) => d.player2_id).length;
     const byes = newDrafts.length - valid;
-    toast.success(`${valid} confronto(s) gerado(s)${byes ? ` (${byes} BYE)` : ""}.`);
+    toast.success(`${valid} confronto(s) na prévia${byes ? ` (${byes} BYE)` : ""}. Clique em “Salvar e publicar confrontos” para concluir.`);
   }
 
   function removeDraft(idx: number) {

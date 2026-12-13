@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
+import type { Tables } from "@/integrations/supabase/types";
+
 const PAGE_SIZE = 1000;
 
 /**
@@ -25,4 +27,18 @@ export async function fetchAllMatchResults(tournamentId: string) {
     from += PAGE_SIZE;
   }
   return all;
+}
+
+export async function fetchCalendarRows<T extends "matchups" | "match_schedule">(table: T, tournamentId: string) {
+  const rows: Tables<T>[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const query = supabase.from(table).select("*").filter("tournament_id", "eq", tournamentId);
+    if (table === "match_schedule") query.order("data_partida").order("horario");
+    else query.order("created_at");
+    // All fixtures in a draw can share the same creation timestamp.
+    const { data, error } = await query.order("id").range(from, from + PAGE_SIZE - 1);
+    if (error) return { data: null, error };
+    rows.push(...(data as unknown as Tables<T>[]));
+    if (data.length < PAGE_SIZE) return { data: rows, error: null };
+  }
 }

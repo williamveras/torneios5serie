@@ -1,3 +1,4 @@
+import { fetchCalendarRows } from "@/lib/fetchAll";
 import { brasiliaDate } from "@/lib/brasiliaTime";
 import { useState, useEffect } from "react";
 import { ScheduleTranslationReview } from "./TranslationReview";
@@ -135,12 +136,9 @@ export default function ScheduleTab({ tournamentId, prefillPlayerId, prefillPlay
 
 
   async function fetchMatchups() {
-    const { data } = await supabase
-      .from("matchups")
-      .select("id, player1_id, player2_id, rodada, fase, published, created_at")
-      .eq("tournament_id", tournamentId)
-      .order("created_at", { ascending: true });
-    if (data) setMatchups(data as any);
+    const { data, error } = await fetchCalendarRows("matchups", tournamentId);
+    if (error) toast.error("Não foi possível carregar os confrontos.");
+    else setMatchups(data);
   }
 
   async function fetchResults() {
@@ -201,13 +199,9 @@ export default function ScheduleTab({ tournamentId, prefillPlayerId, prefillPlay
   }
 
   async function fetchSchedules() {
-    const { data } = await supabase
-      .from("match_schedule")
-      .select("*")
-      .eq("tournament_id", tournamentId)
-      .order("data_partida")
-      .order("horario");
-    if (data) setSchedules(data as Schedule[]);
+    const { data, error } = await fetchCalendarRows("match_schedule", tournamentId);
+    if (error) toast.error("Não foi possível carregar a agenda.");
+    else setSchedules(data);
   }
 
   function getPlayerName(id: string) {

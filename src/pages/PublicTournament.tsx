@@ -6,7 +6,7 @@ import { getPlayerDisplayName } from "@/lib/playerDisplay";
 import { applySiteName, getSiteName } from "@/lib/siteConfig";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllMatchResults } from "@/lib/fetchAll";
+import { fetchAllMatchResults, fetchCalendarRows } from "@/lib/fetchAll";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Trophy, Loader2 } from "lucide-react";
@@ -74,10 +74,10 @@ export default function PublicTournament() {
                 supabase.from("tournaments").select("*").eq("id", tournamentId).maybeSingle(),
                 (supabase as any).rpc("get_players_public", { _tournament_id: tournamentId }),
                 fetchAllMatchResults(tournamentId).then(data => ({ data })),
-                supabase.from("match_schedule").select("*").eq("tournament_id", tournamentId),
+                fetchCalendarRows("match_schedule", tournamentId),
                 supabase.from("phase_status").select("*").eq("tournament_id", tournamentId),
                 (supabase as any).rpc("get_moderators_public", { _tournament_id: tournamentId }),
-                supabase.from("matchups").select("*").eq("tournament_id", tournamentId),
+                fetchCalendarRows("matchups", tournamentId),
                 (supabase as any).rpc("get_scheduled_draws_public", { _tournament_id: tournamentId }),
             ]);
             if (cancelled)
@@ -128,7 +128,11 @@ export default function PublicTournament() {
                 setScheduledDraws(data || []);
         };
         const drawTimer = window.setInterval(refreshDraws, 30000);
-        const refresh = () => loadData(false);
+        let refreshTimer: number | undefined;
+        const refresh = () => {
+            window.clearTimeout(refreshTimer);
+            refreshTimer = window.setTimeout(() => loadData(false), 250);
+        };
         const channel = supabase
             .channel(`public_tournament_${tournamentId}`)
             .on("postgres_changes", { event: "*", schema: "public", table: "match_schedule", filter: `tournament_id=eq.${tournamentId}` }, refresh)
@@ -140,6 +144,7 @@ export default function PublicTournament() {
             .subscribe();
         return () => {
             cancelled = true;
+            window.clearTimeout(refreshTimer);
             window.clearInterval(drawTimer);
             supabase.removeChannel(channel);
         };

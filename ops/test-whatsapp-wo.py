@@ -8,6 +8,9 @@ for language in ("pt", "en", "es", "it", "fr"):
         text = app.message_text(dict(notice, language=language, is_team=team))
         for expected in ("W.O.", "R$ 10,00", "Leandro Batista", "fake-key", app.WHATSAPP_COPY[language]["footer"]):
             assert text.count(expected) == 1
+        generic = app.message_text(dict(notice, language=language, is_team=team, pix=None))
+        assert app.WO_CONTACT[language] in generic and "R$ 10,00" in generic
+        assert not any(word in generic for word in ("Pix", "Leandro", "fake-key", "None"))
 
 for response, expected in [({"status": "success", "response": True}, "accepted"), ({}, "failed"), (TimeoutError(), "uncertain")]:
     with patch.object(app, "connected", return_value=True), patch.object(app.time, "sleep"), \

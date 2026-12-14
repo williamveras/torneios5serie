@@ -199,6 +199,15 @@ WO_COPY = {
 }
 
 
+WO_CONTACT = {
+    "pt": "Entre em contato com um dos moderadores pelo grupo do torneio para obter os dados de pagamento.",
+    "en": "Contact a moderator in the tournament group for payment details.",
+    "es": "Contacta con uno de los moderadores en el grupo del torneo para obtener los datos de pago.",
+    "fr": "Contactez un modérateur dans le groupe du tournoi pour obtenir les informations de paiement.",
+    "it": "Contatta uno dei moderatori nel gruppo del torneo per ottenere i dati per il pagamento.",
+}
+
+
 def message_text(row):
     def clean(value):
         return " ".join(value.replace("*", "").split())
@@ -208,9 +217,10 @@ def message_text(row):
     copy = WHATSAPP_COPY[language]
     if row.get("notice_id"):
         single, team, instructions, label, receipt = WO_COPY[language]
+        payment = f"{label}:\n{row['pix']}\n\n{receipt}" if row.get("pix") else WO_CONTACT[language]
         return (f"*{clean(row['brand'])}*\n{clean(row['tournament'])}\n\n"
                 f"{team if row.get('is_team') else single}\n\n{instructions}\n\n"
-                f"{label}:\n{row['pix']}\n\n{receipt}\n\n{copy['footer']}")
+                f"{payment}\n\n{copy['footer']}")
 
     def format_time(value):
         if not value:

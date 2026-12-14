@@ -25,6 +25,9 @@ BEGIN
  UPDATE public.match_results SET penalidades='W.O' WHERE id=ra;
  UPDATE public.organizations SET slug='another-org' WHERE id=org_id;
  ASSERT public.claim_whatsapp_wo() IS NULL;
+ UPDATE tournament_security.whatsapp_wo_config SET pix=NULL WHERE organization_id=org_id;
+ ASSERT (SELECT count(*)=1 AND bool_and(pix IS NULL) FROM tournament_security.wo_recipients(ra));
+ UPDATE tournament_security.whatsapp_wo_config SET pix=key_id WHERE organization_id=org_id;
  UPDATE public.organizations SET slug='torneios-quinta-serie' WHERE id=org_id;
  msg:=public.claim_whatsapp_wo();
  ASSERT msg->>'phone'='351900000000' AND msg->>'language'='en' AND msg->>'pix'=key_id::text;

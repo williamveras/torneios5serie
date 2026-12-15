@@ -64,6 +64,35 @@ describe("importação de placares com zero", () => {
   });
 });
 
+describe("importação de jogos de fichas", () => {
+  const players = [
+    { id: "a", nome_completo: "Pablo", nick_playroom: "Pablo2020", grupo: "7" },
+    { id: "b", nome_completo: "Mano", nick_playroom: "mano123", grupo: "7" },
+  ];
+  const log = "Pablo2020 não tem fichas, está fora do jogo! [15:36:00]\n\nmano123 ganhou! [15:36:00]\n\nmano123: 8.";
+
+  it("usa o vencedor anunciado e atribui zero sem penalidade ao jogador sem fichas", () => {
+    const results = parseResultsText(log, players, { lowerWins: true });
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ grupo: "7", errors: [], horario: undefined, players: [
+      { playerId: "b", pontosMesa: 8, pontosJogo: 3, penalidade: undefined },
+      { playerId: "a", pontosMesa: 0, pontosJogo: 0, penalidade: undefined },
+    ] });
+  });
+
+  it("aceita sem horários do jogo e preserva a data e hora informadas separadamente", () => {
+    const results = parseResultsText("15/12 19:00\n" + log.replaceAll(" [15:36:00]", "") + "\n" + log, players);
+    expect(results).toHaveLength(2);
+    expect(results[0]).toMatchObject({ data: "15/12", horario: "19:00", errors: [] });
+    expect(results[1]).toMatchObject({ data: undefined, horario: undefined, errors: [] });
+  });
+
+  it("bloqueia um placar de outro jogador e mantém a validação do grupo", () => {
+    expect(parseResultsText(log.replace("mano123: 8", "Pablo2020: 8"), players)[0].errors.join()).toContain("vencedor");
+    expect(parseResultsText(log, [players[0], { ...players[1], grupo: "8" }], { requireSameGroup: true })[0].errors.join()).toContain("grupos diferentes");
+  });
+});
+
 describe("importação de placares em uma linha", () => {
   const players = [
     { id: "winner", nome_completo: "Matheus", nick_playroom: "matheusraeski", grupo: "5" },

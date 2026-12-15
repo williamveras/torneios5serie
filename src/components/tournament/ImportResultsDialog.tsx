@@ -282,6 +282,9 @@ export default function ImportResultsDialog({ open, onOpenChange, tournamentId, 
             <p className="text-xs text-muted-foreground mt-1">
               Também pode colar uma partida por linha no formato “Lyly01 ganhou de 26 a 17 de princesinha!”.
             </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Em jogos de fichas, cole a saída do jogador sem fichas, o anúncio do vencedor e a pontuação dele, nessa ordem. Horários entre colchetes são ignorados nesse formato.
+            </p>
           </div>
 
 

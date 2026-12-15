@@ -134,6 +134,10 @@ function parseWinnerLine(line: string): string | null {
   return m ? m[1].trim() : null;
 }
 
+function stripLogTime(line = "") {
+  return line.replace(/\s*\[\d{1,2}:\d{2}(?::\d{2})?\]$/, "").trim();
+}
+
 function parseCompactResult(line: string) {
   const match = line.match(/^(.+?)\s+(?:ganhou|ganharam|venceu|venceram)\s+de\s+(-?\d+)\s+a\s+(-?\d+)\s+de\s+(.+?)\s*[.!?]*$/i);
   if (!match) return null;
@@ -193,11 +197,31 @@ export function parseResultsText(
     .map((l) => l.replace(/^pontua[cç][oõ]es?\s*:?\s*/i, "").trim())
     .filter((l) => l.length > 0);
 
-  interface RawBlock { lines: string[]; data?: string; horario?: string; desist?: string[]; compact?: NonNullable<ReturnType<typeof parseCompactResult>> }
+  interface RawBlock { lines: string[]; data?: string; horario?: string; desist?: string[]; compact?: NonNullable<ReturnType<typeof parseCompactResult>>; chipError?: string }
   const blocks: RawBlock[] = [];
   let current: RawBlock = { lines: [] };
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // O jogo só exibe o placar do vencedor, depois de anunciar a eliminação.
+    const out = stripLogTime(line).match(/^(.+?)\s+n[aã]o tem fichas,\s*est[aá] fora do jogo[!.]?$/i);
+    if (out) {
+      if (current.lines.length) blocks.push(current);
+      const winnerLine = stripLogTime(lines[i + 1]);
+      const winner = parseCompactResult(winnerLine) ? null : parseWinnerLine(winnerLine);
+      const score = winner && parseScoreLine(stripLogTime(lines[i + 2]));
+      const block: RawBlock = current.lines.length ? { lines: [] } : current;
+      if (winner) i++;
+      if (score) i++;
+      if (!winner || !score || norm(score.name) !== norm(winner) || norm(winner) === norm(out[1])) {
+        block.chipError = "Confira o jogador sem fichas, o vencedor e a pontuação do vencedor.";
+      } else {
+        block.compact = [score, { name: out[1].trim(), score: 0 }];
+      }
+      blocks.push(block);
+      current = { lines: [] };
+      continue;
+    }
     const compact = parseCompactResult(line);
     if (compact) {
       if (current.lines.length > 0) blocks.push(current);
@@ -250,6 +274,10 @@ export function parseResultsText(
   const results: ParsedResult[] = [];
 
   for (const block of blocks) {
+    if (block.chipError) {
+      results.push({ players: [], errors: [block.chipError] });
+      continue;
+    }
     const errors: string[] = [];
     const scoreLines = block.compact ?? block.lines.map(parseScoreLine).filter(score => score !== null);
     const winnerLine = block.compact?.[0].name ?? block.lines.map(parseWinnerLine).find(Boolean) ?? undefined;

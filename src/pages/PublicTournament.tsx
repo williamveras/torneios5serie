@@ -294,7 +294,7 @@ export default function PublicTournament() {
                 <div className="flex justify-end mb-3">
                   <ViewModeToggle value={scheduleView} onChange={setScheduleView}/>
                 </div>
-                <PublicSchedule translations={translations} schedules={schedules} players={players} matchups={matchups} results={results} phaseStatuses={phaseStatuses} numeroRodadas={(tournament as any).numero_rodadas ?? null} viewMode={scheduleView} mainFases={mainFases}/>
+                <PublicSchedule teamMembers={teamMembers} translations={translations} schedules={schedules} players={players} matchups={matchups} results={results} phaseStatuses={phaseStatuses} numeroRodadas={(tournament as any).numero_rodadas ?? null} viewMode={scheduleView} mainFases={mainFases}/>
               </TabsContent>
               {showGroupsTab && (<TabsContent value="groups">
                   <PublicGroups players={players} teamMembers={teamMembers} scheduledDraws={scheduledDraws as any}/>

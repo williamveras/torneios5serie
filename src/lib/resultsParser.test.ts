@@ -81,7 +81,7 @@ describe("importação de jogos de fichas", () => {
   });
 
   it("aceita sem horários do jogo e preserva a data e hora informadas separadamente", () => {
-    const results = parseResultsText("15/12 19:00\n" + log.replaceAll(" [15:36:00]", "") + "\n" + log, players);
+    const results = parseResultsText("15/12 19:00\n" + log.replace(/ \[15:36:00\]/g, "") + "\n" + log, players);
     expect(results).toHaveLength(2);
     expect(results[0]).toMatchObject({ data: "15/12", horario: "19:00", errors: [] });
     expect(results[1]).toMatchObject({ data: undefined, horario: undefined, errors: [] });

@@ -1,4 +1,12 @@
 [
+  "Pesquisar confrontos",
+  "Pesquisar",
+  "Limpar pesquisa",
+  "Pesquisa por “{0}”. ",
+  "Nenhum confronto encontrado.",
+  "1 confronto encontrado.",
+  "{0} confrontos encontrados.",
+  "Combine jogador, equipe, grupo, rodada, mesa, dia da semana, data (dd/mm) ou horário. Exemplo: sábado grupo 2.",
   " (rodada atual)",
   " (rodada futura)",
   " Duplas",

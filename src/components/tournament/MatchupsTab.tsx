@@ -1,3 +1,5 @@
+import MatchSearchBar from "@/components/MatchSearchBar";
+import { matchSearch, type SearchMembers } from "@/lib/matchSearch";
 import { brasiliaDateTime, BRASILIA_TIME_ZONE } from "@/lib/brasiliaTime";
 import AutomaticSchedule, { ScheduleOptionsFields, validScheduleOptions } from "./AutomaticSchedule";
 import { useEffect, useMemo, useState } from "react";
@@ -81,6 +83,8 @@ function roundRobin(playerIds: string[]): Array<Array<[string, string | null]>> 
 export default function MatchupsTab({ tournamentId, onScheduleMatchup, onReallocateSchedule }: Props) {
   const mainFases = useMainFases(tournamentId);
   const { user } = useAuth();
+  const [query, setQuery] = useState("");
+  const [members, setMembers] = useState<SearchMembers>({});
   const [players, setPlayers] = useState<Player[]>([]);
   const [matchups, setMatchups] = useState<Matchup[]>([]);
   const [scheduledDraws, setScheduledDraws] = useState<ScheduledDraw[]>([]);
@@ -166,7 +170,16 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
       .select("*")
       .eq("tournament_id", tournamentId)
       .order("nome_completo");
-    if (data) setPlayers(data);
+    if (!data) return;
+    setPlayers(data);
+    if (!data.some(p => p.is_team)) return;
+    const { data: rows, error } = await supabase.from("team_members")
+      .select("team_id, member_nick, players!inner(tournament_id)")
+      .eq("players.tournament_id", tournamentId);
+    if (error) return;
+    const index: SearchMembers = {};
+    for (const row of rows ?? []) (index[row.team_id] ??= []).push({ nick: row.member_nick });
+    setMembers(index);
   }
 
   async function fetchMatchups() {
@@ -198,13 +211,20 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
     else setSchedules(data);
   }
 
-  // Lookup schedule by matchup (same pair + same grupo/fase)
+  const calendar = useMemo(() => {
+    const linked = new Map<string, typeof schedules[number]>();
+    const legacy = [];
+    for (const s of schedules) {
+      if (!s.matchup_id) legacy.push(s);
+      else if (!linked.has(s.matchup_id)) linked.set(s.matchup_id, s);
+    }
+    return { linked, legacy };
+  }, [schedules]);
+
   function findSchedule(p1: string, p2: string, grupo: string, rodada: number | null, matchupId: string) {
-    const pair = [p1, p2].sort().join("|");
-    return schedules.find((s) => {
-      const sp = [s.player1_id, s.player2_id].sort().join("|");
-      return s.matchup_id === matchupId || (!s.matchup_id && sp === pair && s.grupo === grupo && (s.rodada == null || s.rodada === rodada));
-    });
+    return calendar.linked.get(matchupId) ?? calendar.legacy.find(s =>
+      s.grupo === grupo && (s.rodada == null || s.rodada === rodada) &&
+      ((s.player1_id === p1 && s.player2_id === p2) || (s.player1_id === p2 && s.player2_id === p1)));
   }
 
   function formatScheduleWhen(s: { data_partida: string | null; horario: string | null; observacao: string | null }) {
@@ -467,22 +487,22 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
     fetchMatchups();
   }
 
-  // Group saved matchups by fase, then by grupo, then by rodada (if any)
-  const grouped = (() => {
-    const byFase: Record<string, Record<string, Matchup[]>> = {};
-    for (const m of matchups) {
-      byFase[m.fase] ??= {};
-      byFase[m.fase][m.grupo] ??= [];
-      byFase[m.fase][m.grupo].push(m);
-    }
-    return byFase;
-  })();
-
-  // Show only the matchups of the currently selected/active fase, so when a fase
-  // ends and focus shifts to the next one, the previous fase's confrontos are
-  // automatically removed from view.
+  // Keep the original table numbers even when earlier matches are filtered out.
+  const matches = useMemo(() => matchSearch(query, players, members), [query, players, members]);
   const savedFasesToShow = fase === "Final" ? [fase, "Disputa de 3º Lugar"] : [fase];
-  const sortedSavedFases = savedFasesToShow.filter((f) => grouped[f]);
+  const savedLists = savedFasesToShow.map(f => {
+    const isGroupFase = f === "Fase de Grupos";
+    const list = matchups.filter(m => m.fase === f);
+    if (!isGroupFase) list.sort((a, b) => (a.mesa_numero ?? 0) - (b.mesa_numero ?? 0) || a.created_at.localeCompare(b.created_at));
+    const visible = list.map((m, i) => ({ ...m, mesa: isGroupFase ? undefined : m.mesa_numero ?? i + 1 }))
+      .filter(m => {
+        if (!query) return true;
+        const sch = findSchedule(m.player1_id, m.player2_id, m.grupo, m.rodada, m.id);
+        return matches({ ...m, grupo: isGroupFase ? m.grupo : undefined, rodada: isGroupFase ? m.rodada : null,
+          data_partida: sch?.data_partida, horario: sch?.horario });
+      });
+    return { f, isGroupFase, visible };
+  }).filter(section => section.visible.length > 0);
 
   const EXPORT_FIELDS: Array<{ key: string; label: string }> = [
     { key: "fase", label: "Fase" },
@@ -891,23 +911,13 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
           </DropdownMenu>
         </div>
       )}
-      {sortedSavedFases.length === 0 ? (
-        <p className="text-center text-muted-foreground py-8">Nenhum confronto salvo ainda.</p>
+      <MatchSearchBar query={query} onSearch={setQuery} count={savedLists.reduce((sum, section) => sum + section.visible.length, 0)} />
+      {query && <p className="text-sm text-muted-foreground">Limpe a pesquisa para publicar ou apagar uma rodada ou fase inteira.</p>}
+      {savedLists.length === 0 ? (
+        query ? null : <p className="text-center text-muted-foreground py-8">Nenhum confronto salvo ainda.</p>
       ) : (
-        sortedSavedFases.map((f) => {
-          const groups = Object.keys(grouped[f]).sort((a, b) => {
-            const na = Number(a), nb = Number(b);
-            if (!isNaN(na) && !isNaN(nb)) return na - nb;
-            return a.localeCompare(b);
-          });
-          const isGroupFase = f === "Fase de Grupos";
-          // For non-group fases, render as a flat Mesa N list ordered by created_at
-          const eliminationList = !isGroupFase
-            ? matchups
-                .filter((m) => m.fase === f)
-                .slice()
-                .sort((a, b) => (a.mesa_numero ?? 0) - (b.mesa_numero ?? 0) || a.created_at.localeCompare(b.created_at))
-            : [];
+        savedLists.map(({ f, isGroupFase, visible }) => {
+          const eliminationList = visible;
           return (
             <Card key={f}>
               <CardHeader>
@@ -919,7 +929,7 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
                     const allPublished = eliminationList.length > 0 && eliminationList.every((m) => (m as any).published);
                     return (
                       <div className="space-y-2">
-                        {eliminationList.length > 0 && (
+                        {!query && eliminationList.length > 0 && (
                           <div className="flex justify-end gap-2">
                             <Button
                               variant={allPublished ? "outline" : "default"}
@@ -938,12 +948,12 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
                           </div>
                         )}
                         <div className="space-y-1">
-                          {eliminationList.map((m, i) => {
+                          {eliminationList.map((m) => {
                             const sch = findSchedule(m.player1_id, m.player2_id, m.grupo, m.rodada, m.id);
                             return (
                               <div key={m.id} className="flex items-center justify-between py-1.5 px-3 rounded-md bg-muted/50">
                                 <span className="text-sm">
-                                  <span className="text-muted-foreground mr-2">Mesa {m.mesa_numero ?? i + 1}:</span>
+                                  <span className="text-muted-foreground mr-2">Mesa {m.mesa}:</span>
                                   {getPlayerName(m.player1_id)} <span className="text-muted-foreground">vs</span> {getPlayerName(m.player2_id)}
                                   {sch && (
                                     <strong className="ml-2 text-foreground">— {formatScheduleWhen(sch)}</strong>
@@ -973,7 +983,7 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
                 ) : (
                   (() => {
                     // Group by Rodada first, then by Grupo
-                    const faseList = matchups.filter((m) => m.fase === f);
+                    const faseList = visible;
                     const byRound = new Map<number | "_", Matchup[]>();
                     faseList.forEach((m) => {
                       const k = m.rodada ?? "_";
@@ -1007,7 +1017,7 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
                         <div key={String(rk)} className="border rounded-md p-3 space-y-3">
                           <div className="flex items-center justify-between">
                             <h3 className="font-semibold text-base">{roundLabel}</h3>
-                            <div className="flex gap-2">
+                            {!query && <div className="flex gap-2">
                               <Button
                                 variant={allPublished ? "outline" : "default"}
                                 size="sm"
@@ -1024,7 +1034,7 @@ export default function MatchupsTab({ tournamentId, onScheduleMatchup, onRealloc
                               >
                                 <Trash2 className="h-4 w-4 mr-1" /> Apagar rodada
                               </Button>
-                            </div>
+                            </div>}
                           </div>
                           {groupKeys.map((g) => (
                             <div key={g}>

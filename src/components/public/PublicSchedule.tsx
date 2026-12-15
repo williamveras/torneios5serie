@@ -1,3 +1,5 @@
+import MatchSearchBar from "@/components/MatchSearchBar";
+import { matchSearch, type SearchMembers } from "@/lib/matchSearch";
 import { brasiliaDate } from "@/lib/brasiliaTime";
 import type { Translation } from "./TranslatedText";
 import { standardScheduleNote } from "@/lib/standardScheduleNote";
@@ -22,6 +24,7 @@ interface PlayerLite {
     is_team?: boolean | null;
 }
 interface Props {
+    teamMembers?: SearchMembers;
     translations?: Translation[];
     schedules: Schedule[];
     players: PlayerLite[];
@@ -54,7 +57,7 @@ const noWrapText = "public-nowrap";
 const scrollLine = "public-scroll-line";
 const compactCardPadding = "p-3 min-[360px]:p-4";
 const keepTogether = (text: string | number) => String(text).replace(/ /g, "\u00A0").replace(/-/g, "\u2011");
-export default function PublicSchedule({ translations, schedules, players, matchups, results = [], phaseStatuses = [], numeroRodadas = null, viewMode = "list", mainFases = null }: Props) {
+export default function PublicSchedule({ teamMembers, translations, schedules, players, matchups, results = [], phaseStatuses = [], numeroRodadas = null, viewMode = "list", mainFases = null }: Props) {
     usePublicLanguage();
     const note = (schedule?: Schedule) => {
         if (!schedule?.observacao) return tr("A definir");
@@ -63,6 +66,9 @@ export default function PublicSchedule({ translations, schedules, players, match
         const row = translations?.find(r => r.kind === "note" && r.source_id === schedule.id && r.source_text === schedule.observacao && r.status === "ready");
         return row?.text || (schedule.observacao + (localeCode() !== "pt-BR" ? " (Português)" : ""));
     };
+    const today = brasiliaDate();
+    const [query, setQuery] = useState("");
+    const matches = useMemo(() => matchSearch(query, players, teamMembers), [query, players, teamMembers]);
     const [orderMode, setOrderMode] = useState<"time" | "group">("time");
     const playerMap = useMemo(() => {
         const m = new Map<string, PlayerLite>();
@@ -99,7 +105,7 @@ export default function PublicSchedule({ translations, schedules, players, match
                 player2_id: string;
                 schedule: Schedule | null;
             }>;
-        const today = brasiliaDate();
+
         const fasesToShow = [activeFase, ...(includeThirdPlace && activeFase !== SIDE_FASE_3RD ? [SIDE_FASE_3RD] : [])];
         const items: Array<{
             mesa: number;
@@ -123,6 +129,7 @@ export default function PublicSchedule({ translations, schedules, players, match
             }
         }
         const filtered = items.filter(it => {
+            if (!matches({ ...it, data_partida: it.schedule?.data_partida, horario: it.schedule?.horario })) return false;
             if (it.fase === SIDE_FASE_3RD)
                 return true;
             const d = it.schedule?.data_partida;
@@ -135,7 +142,7 @@ export default function PublicSchedule({ translations, schedules, players, match
                 return a.fase === SIDE_FASE_3RD ? 1 : -1;
             return a.mesa - b.mesa;
         });
-    }, [isGroup, matchups, schedules, mesaMap, mesaMap3rd, activeFase, includeThirdPlace]);
+    }, [isGroup, matchups, schedules, mesaMap, mesaMap3rd, activeFase, includeThirdPlace, matches, today]);
     // === Group phase (existing rounds-based logic) ===
     const { currentRound, totalRounds } = useMemo(() => computeCurrentRound(matchups as any, results as any, numeroRodadas), [matchups, results, numeroRodadas]);
     const pairsByRound = useMemo(() => {
@@ -154,7 +161,7 @@ export default function PublicSchedule({ translations, schedules, players, match
         }
         return m;
     }, [matchups]);
-    const today = brasiliaDate();
+
     const NO_DATE_KEY = "__sem_data__";
     const resolveRound = (s: Schedule): number | null => {
         if (s.rodada != null)
@@ -181,7 +188,9 @@ export default function PublicSchedule({ translations, schedules, players, match
         if (currentRound == null)
             return [];
         const byRound = new Map<number, Schedule[]>();
+        const publishedIds = new Set(matchups.filter(m => m.published && (m.fase || "Fase de Grupos") === "Fase de Grupos").map(m => m.id));
         for (const s of schedules) {
+            if (s.matchup_id && !publishedIds.has(s.matchup_id)) continue;
             if (s.data_partida && s.data_partida < today)
                 continue;
             const r = resolveRound(s);
@@ -189,19 +198,21 @@ export default function PublicSchedule({ translations, schedules, players, match
                 continue;
             if (r < currentRound)
                 continue;
-            if (!publishedRounds.has(r))
+            if (!pairsByRound.get(r)?.has(pairKey(s.player1_id, s.player2_id)))
+                continue;
+            if (!matches({ ...s, rodada: r }))
                 continue;
             const arr = byRound.get(r) || [];
             arr.push(s);
             byRound.set(r, arr);
         }
-        if (publishedRounds.has(currentRound) && !byRound.has(currentRound)) {
+        if (!query && publishedRounds.has(currentRound) && !byRound.has(currentRound)) {
             byRound.set(currentRound, []);
         }
         const rounds = Array.from(byRound.keys()).sort((a, b) => a - b);
         return rounds.map(round => ({ round, items: byRound.get(round) || [] }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isGroup, schedules, currentRound, pairsByRound, publishedRounds, today]);
+    }, [isGroup, schedules, matchups, currentRound, pairsByRound, publishedRounds, today, matches, query]);
     const groupByDate = (items: Schedule[]) => {
         const map = new Map<string, Schedule[]>();
         const sorted = [...items].sort((a, b) => {
@@ -224,6 +235,9 @@ export default function PublicSchedule({ translations, schedules, players, match
     const description = isGroup
         ? tr("Aten\u00E7\u00E3o aos confrontos e hor\u00E1rios dos jogos ainda a decorrer:") : (activeFase === "Final" && includeThirdPlace
         ? tr("Confrontos da final e disputa de terceiro.") : tr("Confrontos da {0}.", { "0": tr(activeFase) }));
+    const totalItems = isGroup ? visibleSchedulesByRound.reduce((acc, r) => acc + r.items.length, 0) : eliminationItems.length;
+    const search = <MatchSearchBar query={query} onSearch={setQuery} count={totalItems} />;
+    if (query && totalItems === 0) return <div className="space-y-6">{search}</div>;
     const orderToggle = (<div className="flex flex-wrap gap-2">
       <Button variant={orderMode === "time" ? "default" : "outline"} size="sm" onClick={() => setOrderMode("time")}>
         <ListOrdered className="h-4 w-4 mr-1"/>{tr(" Visualizar jogos por ordem de hor\u00E1rios")}</Button>
@@ -235,7 +249,7 @@ export default function PublicSchedule({ translations, schedules, players, match
     // ===== Elimination (non-group) rendering =====
     if (!isGroup) {
         if (eliminationItems.length === 0) {
-            return (<div className="space-y-6">
+            return (<div className="space-y-6">{search}
           <p className="text-sm text-muted-foreground">{description}</p>
           <Card>
             <CardContent className="py-12 text-center text-muted-foreground">
@@ -274,7 +288,7 @@ export default function PublicSchedule({ translations, schedules, players, match
             return a.mesa - b.mesa;
         });
         if (orderMode === "group") {
-            return (<div className="space-y-6">
+            return (<div className="space-y-6">{search}
           <p className="text-sm text-muted-foreground">{description}</p>
           {orderToggle}
           {viewMode === "table" ? (<Card>
@@ -338,7 +352,7 @@ export default function PublicSchedule({ translations, schedules, players, match
             </div>)}
         </div>);
         }
-        return (<div className="space-y-6">
+        return (<div className="space-y-6">{search}
         <p className="text-sm text-muted-foreground">{description}</p>
 
         {orderToggle}
@@ -409,7 +423,7 @@ export default function PublicSchedule({ translations, schedules, players, match
       </div>);
     }
     // ===== Group phase rendering (existing) =====
-    const totalItems = visibleSchedulesByRound.reduce((acc, r) => acc + r.items.length, 0);
+
     const groupByGroup = (items: Schedule[]) => {
         const map = new Map<string, Schedule[]>();
         const sorted = [...items].sort((a, b) => {
@@ -544,7 +558,7 @@ export default function PublicSchedule({ translations, schedules, players, match
           </CardContent>
         </Card>))}
     </div>);
-    return (<div className="space-y-6">
+    return (<div className="space-y-6">{search}
       <p className="text-sm text-muted-foreground">{description}</p>
 
       {totalItems > 0 && orderToggle}

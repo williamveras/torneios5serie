@@ -19,7 +19,7 @@ export default function MatchSearchBar({ query, onSearch, count }: {
       onSubmit={e => { e.preventDefault(); onSearch(draft.trim()); }}>
       <label htmlFor={id} className="block font-medium">{tr("Pesquisar confrontos")}</label>
       <p className="text-sm text-muted-foreground" id={id + "-help"}>
-        {tr("Combine jogador, equipe, grupo, rodada, mesa, dia da semana, data (dd/mm) ou horário. Exemplo: sábado grupo 2.")}
+        {tr("Combine jogador, equipe, grupo, rodada, mesa, dia da semana, data (dd/mm) ou horário.")}
       </p>
       <div className="flex flex-wrap gap-2">
         <Input ref={input} id={id} type="search" className="flex-1 basis-60 min-w-0"

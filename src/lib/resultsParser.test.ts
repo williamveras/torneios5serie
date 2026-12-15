@@ -41,6 +41,29 @@ describe("importação de resultados de duplas", () => {
  });
 });
 
+describe("importação de placares com zero", () => {
+  it.each([
+    [20, 0, false, [3, 0]],
+    [0, 20, false, [0, 3]],
+    [0, 20, true, [3, 0]],
+    [0, 0, false, [0, 0]],
+  ] as const)("preserva %i a %i sem W.O. (menor vence: %s)", (a, b, lowerWins, pontos) => {
+    const scores = text.split("reginaldovales e wender.andrade ganharam")[0]
+      .replace("5600", String(a)).replace("1800", String(b));
+    const [result] = parseResultsText(scores, players, { teamMembers, requireSameGroup: false, lowerWins });
+    expect(result.players.map(p => p.penalidade)).toEqual([undefined, undefined]);
+    expect(result.players.map(p => p.pontosMesa)).toEqual([a, b]);
+    expect(result.players.map(p => p.pontosJogo)).toEqual(pontos);
+    expect(result.errors).toEqual(a === b ? ["Vencedor não informado e pontuações empatadas."] : []);
+  });
+
+  it("respeita o vencedor declarado mesmo com zero pontos de mesa", () => {
+    const [result] = parseResultsText(text.replace("5600", "0"), players, { teamMembers, requireSameGroup: false });
+    expect(result.errors).toEqual([]);
+    expect(result.players[0]).toMatchObject({ pontosMesa: 0, pontosJogo: 3, penalidade: undefined });
+  });
+});
+
 describe("importação de placares em uma linha", () => {
   const players = [
     { id: "winner", nome_completo: "Matheus", nick_playroom: "matheusraeski", grupo: "5" },

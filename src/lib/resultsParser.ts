@@ -351,16 +351,6 @@ export function parseResultsText(
       }
     }
 
-    // W.O.: se um lado tem 0 e o outro > 0, o lado com 0 sofreu W.O.
-    // Isso força o vencedor a ser o lado com pontuação, independente de lowerWins.
-    let woIdx = -1;
-    if (!block.compact && resolved.length === 2) {
-      const s0 = resolved[0].score;
-      const s1 = resolved[1].score;
-      if (s0 === 0 && s1 > 0) { woIdx = 0; winnerIdx = 1; }
-      else if (s1 === 0 && s0 > 0) { woIdx = 1; winnerIdx = 0; }
-    }
-
     // Desistências identificadas no bloco
     const desistIdx = new Set<number>();
     for (const dn of block.desist || []) {
@@ -386,7 +376,7 @@ export function parseResultsText(
         playerName: r.player ? (r.player.is_team ? r.player.nome_completo : (r.player.nick_playroom || r.player.nome_completo)) : r.raw,
         pontosMesa: r.score,
         pontosJogo: winnerIdx === i ? 3 : 0,
-        penalidade: desistIdx.has(i) ? "Desistente" : woIdx === i ? "W.O" : undefined,
+        penalidade: desistIdx.has(i) ? "Desistente" : undefined,
       })),
       winnerRawName: winnerLine,
       grupo: grupo || undefined,

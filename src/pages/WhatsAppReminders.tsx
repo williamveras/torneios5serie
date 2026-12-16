@@ -51,7 +51,7 @@ export default function WhatsAppReminders() {
     {!canManage ? <p role="alert">Sua conta não tem permissão para conectar o WhatsApp dos lembretes.</p> : <Card>
       <CardHeader><CardTitle>WhatsApp dos lembretes de partidas</CardTitle></CardHeader>
       <CardContent className="space-y-4">
-        <p>Este número envia os lembretes dos três sites aproximadamente três horas antes das partidas.</p>
+        <p>Este número envia os lembretes dos três sites aproximadamente uma hora antes das partidas.</p>
         <p role="status">{status.isError ? "Não foi possível consultar a conexão." : status.isPending ? "Consultando a conexão…" : status.data?.connected ? "WhatsApp conectado" : "WhatsApp desconectado"}</p>
         {status.isError && <Button variant="outline" onClick={() => status.refetch()}>Consultar novamente</Button>}
         {!status.data?.connected && !status.isPending && <Button onClick={() => pair.mutate()} disabled={pair.isPending}>

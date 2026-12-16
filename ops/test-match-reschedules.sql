@@ -52,6 +52,14 @@ BEGIN
   RAISE EXCEPTION 'Returning to a previous time did not create an independent notice';
  END IF;
  UPDATE account_security.communication_preferences SET language='fr' WHERE email='player1@safety.invalid';
+ IF public.claim_whatsapp_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Early WhatsApp reminder at three hours'; END IF;
+ msg:=public.claim_email_match_reminder();
+ IF msg->>'schedule_id' IS DISTINCT FROM sid::text THEN RAISE EXCEPTION 'Email must still be eligible at three hours'; END IF;
+ UPDATE public.match_schedule SET data_partida=(initial_time-interval '119 minutes')::date,
+  horario=(initial_time-interval '119 minutes')::time WHERE id=sid;
+ IF public.claim_whatsapp_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Early WhatsApp reminder at 61 minutes'; END IF;
+ UPDATE public.match_schedule SET data_partida=(initial_time-interval '2 hours')::date,
+  horario=(initial_time-interval '2 hours')::time WHERE id=sid;
  msg:=public.claim_whatsapp_match_reminder();
  IF msg->>'schedule_id' IS DISTINCT FROM sid::text OR msg->>'language' IS DISTINCT FROM 'fr'
   THEN RAISE EXCEPTION 'Regular reminder lost the new communication preference'; END IF;
@@ -63,8 +71,8 @@ BEGIN
  PERFORM public.finish_whatsapp_match_reminder(sid,msg->>'phone',(msg->>'match_at')::timestamptz,'failed');
  UPDATE tournament_security.whatsapp_reminder_deliveries SET next_attempt=now() WHERE schedule_id=sid;
  IF public.claim_whatsapp_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Third WhatsApp attempt'; END IF;
- UPDATE public.match_schedule SET data_partida=(initial_time-interval '2 hours')::date,
-  horario=(initial_time-interval '2 hours')::time WHERE id=sid;
+ UPDATE public.match_schedule SET data_partida=(initial_time-interval '150 minutes')::date,
+  horario=(initial_time-interval '150 minutes')::time WHERE id=sid;
  msg:=public.claim_whatsapp_match_reminder();
  IF msg IS NULL THEN RAISE EXCEPTION 'Missed reminder after reconnection'; END IF;
  PERFORM public.finish_whatsapp_match_reminder(sid,msg->>'phone',(msg->>'match_at')::timestamptz,'uncertain');

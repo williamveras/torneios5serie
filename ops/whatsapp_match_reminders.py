@@ -16,7 +16,6 @@ ORIGINS = {
     "https://torneios.vini10.com",
     "https://torneios.amizadevip.com.br",
 }
-CENTRAL_SITE = "https://torneios.5serie.net"
 SUPABASE_RPC = "http://127.0.0.1:18000/rest/v1/rpc/"
 WPP_API = "http://127.0.0.1:21465/api/torneios-central/"
 QR_PATTERN = re.compile(r"data:image/png;base64,[A-Za-z0-9+/=]+")
@@ -24,32 +23,32 @@ WHATSAPP_COPY = {
     "pt": {
         "reminder": "Lembrete de partida", "reschedule": "Partida realocada", "opponent": "Adversário",
         "time": "Horário", "previous": "Horário anterior", "new": "Novo horário", "tbd": "a definir",
-        "zone": "Brasília", "at": " às ", "link": "Confira o confronto",
-        "footer": "Este número é usado apenas para enviar lembretes. As mensagens enviadas para este número não são visualizadas.",
+        "zone": "Brasília", "at": " às ", "hello": "Olá",
+        "footer": "Para cancelar todos os avisos de torneios por WhatsApp, responda SAIR. Outras respostas não são acompanhadas.",
     },
     "en": {
         "reminder": "Match reminder", "reschedule": "Match rescheduled", "opponent": "Opponent",
         "time": "Date and time", "previous": "Previous date and time", "new": "New date and time", "tbd": "to be confirmed",
-        "zone": "Brasília time", "at": " at ", "link": "View match",
-        "footer": "This number is only used to send reminders. Messages sent to this number are not monitored.",
+        "zone": "Brasília time", "at": " at ", "hello": "Hello",
+        "footer": "Reply STOP to cancel all tournament notifications on WhatsApp. Other replies are not monitored.",
     },
     "es": {
         "reminder": "Recordatorio de partida", "reschedule": "Partida reprogramada", "opponent": "Rival",
         "time": "Fecha y hora", "previous": "Fecha y hora anteriores", "new": "Nueva fecha y hora", "tbd": "por confirmar",
-        "zone": "hora de Brasilia", "at": " a las ", "link": "Ver partida",
-        "footer": "Este número solo se usa para enviar recordatorios. No se leen los mensajes enviados a este número.",
+        "zone": "hora de Brasilia", "at": " a las ", "hello": "Hola",
+        "footer": "Responde BAJA para cancelar todos los avisos de torneos por WhatsApp. No se revisan otras respuestas.",
     },
     "fr": {
         "reminder": "Rappel de match", "reschedule": "Match reprogrammé", "opponent": "Adversaire",
         "time": "Date et heure", "previous": "Date et heure précédentes", "new": "Nouvelle date et heure", "tbd": "à confirmer",
-        "zone": "heure de Brasília", "at": " à ", "link": "Voir le match",
-        "footer": "Ce numéro sert uniquement à envoyer des rappels. Les messages envoyés à ce numéro ne sont pas lus.",
+        "zone": "heure de Brasília", "at": " à ", "hello": "Bonjour",
+        "footer": "Répondez STOP pour désactiver toutes les notifications de tournois sur WhatsApp. Les autres réponses ne sont pas suivies.",
     },
     "it": {
         "reminder": "Promemoria della partita", "reschedule": "Partita riprogrammata", "opponent": "Avversario",
         "time": "Data e ora", "previous": "Data e ora precedenti", "new": "Nuova data e ora", "tbd": "da confermare",
-        "zone": "ora di Brasilia", "at": " alle ", "link": "Vedi la partita",
-        "footer": "Questo numero è usato solo per inviare promemoria. I messaggi inviati a questo numero non vengono letti.",
+        "zone": "ora di Brasilia", "at": " alle ", "hello": "Ciao",
+        "footer": "Rispondi STOP per disattivare tutti gli avvisi dei tornei su WhatsApp. Le altre risposte non vengono lette.",
     },
 }
 
@@ -231,10 +230,9 @@ def message_text(row):
             date = f"{month}/{day}/{year}"
         return f"{date}{copy['at']}{time_of_day} ({copy['zone']})"
 
-    site = row["site"] if row["site"] in ORIGINS else CENTRAL_SITE
-    link = f"{site}/p/{row['tournament_id']}"
-    if language != "pt":
-        link += f"?lang={language}"
+    nick = clean(row.get("nick") or "")
+    greeting = copy["hello"] + (", " + nick if nick else "") + "!"
+    opponent = clean(row.get("opponent") or "") or copy["tbd"]
     title = copy["reminder"]
     time_lines = f"{copy['time']}: {format_time(row['date_time'])}"
     if row.get("event_id"):
@@ -244,20 +242,61 @@ def message_text(row):
         if previous:
             time_lines = f"{copy['previous']}: {format_time(previous)}\n{time_lines}"
     return (f"*{clean(row['brand'])}*\n\n"
-            f"{title} — {clean(row['tournament'])}\n"
-            f"{copy['opponent']}: {clean(row['opponent'])}\n"
+            f"{greeting}\n{title} — {clean(row['tournament'])}\n"
+            f"{copy['opponent']}: {opponent}\n"
             f"{time_lines}\n\n"
-            f"{copy['link']}: {link}\n\n"
             f"{copy['footer']}")
 
 
+def serialized(value):
+    return value.get("_serialized") if isinstance(value, dict) else value
+
+
+def cancellation_numbers():
+    # Only examine incoming private text commands. Never log conversations.
+    inbox = wpp("all-unread-messages")
+    if not isinstance(inbox, dict) or inbox.get("status") != "success" or not isinstance(inbox.get("response"), list):
+        raise ValueError("Unread messages unavailable")
+    phones = set()
+    for msg in inbox["response"]:
+        if not isinstance(msg, dict) or msg.get("type") != "chat":
+            continue
+        key = msg.get("id")
+        if msg.get("fromMe") or (isinstance(key, dict) and key.get("fromMe")):
+            continue
+        if msg.get("isGroupMsg") or msg.get("broadcast") or msg.get("isForwarded"):
+            continue
+        body = msg.get("content") or msg.get("body")
+        if not isinstance(body, str) or body.strip().upper().rstrip(".!") not in {"SAIR", "STOP", "BAJA", "PARAR", "CANCELAR"}:
+            continue
+        sender = serialized(msg.get("from")) or ""
+        if re.fullmatch(r"[0-9]{6,20}@lid", sender):
+            entry = wpp("contact/pn-lid/" + sender)
+            sender = serialized(entry.get("phoneNumber")) if isinstance(entry, dict) else None
+            if not sender:
+                raise ValueError("Unresolved WhatsApp cancellation")
+        if re.fullmatch(r"[1-9][0-9]{7,14}@(c\.us|s\.whatsapp\.net)", sender):
+            phones.add(sender.split("@")[0])
+    return sorted(phones)
+
+
+def sync_session(online, stops=None):
+    service_rpc("whatsapp_sync_session", {"_online": online, "_stop": stops or []})
+
+
 def send_pending(status_only=False):
-    if not connected():
-        print("WhatsApp central: desconectado")
-        return
     if status_only:
-        print("WhatsApp central: conectado")
+        print("WhatsApp central: " + ("conectado" if connected() else "desconectado"))
         return
+    try:
+        if not connected():
+            sync_session(False)
+            print("WhatsApp central: desconectado")
+            return
+        sync_session(True, cancellation_numbers())
+    except (HTTPError, URLError, TimeoutError, ValueError, KeyError):
+        sync_session(False)
+        raise
     wo_left = 5
     reschedules_left = 10
     for _ in range(25):
@@ -298,6 +337,7 @@ def send_pending(status_only=False):
             print(f"WhatsApp reminder schedule={row['schedule_id']} status={result}")
         # Do not keep claiming messages if the session has dropped.
         if result != "accepted" and not connected():
+            sync_session(False)
             break
         time.sleep(0.6)
 

@@ -1,5 +1,6 @@
 \set ON_ERROR_STOP on
 BEGIN;
+UPDATE tournament_security.whatsapp_session SET online=true,checked_at=now(),resume_at=now()-interval '1 day';
 DO $$
 DECLARE owner uuid:=gen_random_uuid(); org_id uuid:=gen_random_uuid(); tid uuid:=gen_random_uuid();
  p1 uuid:=gen_random_uuid(); p2 uuid:=gen_random_uuid(); mid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid();
@@ -12,6 +13,7 @@ BEGIN
  INSERT INTO public.players(id,tournament_id,nome_completo,whatsapp,email,communication_language)
  VALUES(p1,tid,'Player 1','+351900000000','player1@safety.invalid','pt'),(p2,tid,'Player 2','+351900000001','player2@safety.invalid','en');
  INSERT INTO tournament_security.whatsapp_player_consent(player_id,phone) VALUES(p1,'351900000000');
+ UPDATE public.players SET nick_playroom=CASE WHEN id=p1 THEN 'Nick1' ELSE 'Nick2' END WHERE tournament_id=tid;
  INSERT INTO public.matchups(id,tournament_id,fase,grupo,player1_id,player2_id,published) VALUES(mid,tid,'Final','Final',p1,p2,false);
  INSERT INTO public.match_schedule(id,tournament_id,matchup_id,grupo,player1_id,player2_id,data_partida,horario)
  VALUES(sid,tid,mid,'Final',p1,p2,initial_time::date,initial_time::time);
@@ -62,6 +64,7 @@ BEGIN
   horario=(initial_time-interval '2 hours')::time WHERE id=sid;
  msg:=public.claim_whatsapp_match_reminder();
  IF msg->>'schedule_id' IS DISTINCT FROM sid::text OR msg->>'language' IS DISTINCT FROM 'fr'
+  OR msg->>'nick' IS DISTINCT FROM 'Nick1' OR msg->>'opponent' IS DISTINCT FROM 'Nick2'
   THEN RAISE EXCEPTION 'Regular reminder lost the new communication preference'; END IF;
  PERFORM public.finish_whatsapp_match_reminder(sid,msg->>'phone',(msg->>'match_at')::timestamptz,'failed');
  IF public.claim_whatsapp_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Immediate WhatsApp retry'; END IF;
@@ -74,7 +77,7 @@ BEGIN
  UPDATE public.match_schedule SET data_partida=(initial_time-interval '150 minutes')::date,
   horario=(initial_time-interval '150 minutes')::time WHERE id=sid;
  msg:=public.claim_whatsapp_match_reminder();
- IF msg IS NULL THEN RAISE EXCEPTION 'Missed reminder after reconnection'; END IF;
+ IF msg IS NULL THEN RAISE EXCEPTION 'Missed reminder while connected'; END IF;
  PERFORM public.finish_whatsapp_match_reminder(sid,msg->>'phone',(msg->>'match_at')::timestamptz,'uncertain');
  IF public.claim_whatsapp_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Uncertain delivery repeated'; END IF;
  msg:=public.claim_email_match_reminder();
@@ -89,6 +92,17 @@ BEGIN
  PERFORM public.finish_email_match_reminder(sid,(msg->>'recipient_id')::uuid,(msg->>'match_at')::timestamptz,'failed');
  UPDATE tournament_security.email_reminder_deliveries SET next_attempt=now() WHERE schedule_id=sid;
  IF public.claim_email_match_reminder() IS NOT NULL THEN RAISE EXCEPTION 'Third email attempt'; END IF;
+ PERFORM public.whatsapp_sync_session(false,'{}');
+ UPDATE public.match_schedule SET data_partida=(initial_time-interval '140 minutes')::date,
+  horario=(initial_time-interval '140 minutes')::time WHERE id=sid;
+ UPDATE tournament_security.match_reschedule_events SET created_at=now()-interval '1 minute' WHERE schedule_id=sid;
+ PERFORM public.whatsapp_sync_session(true,'{}');
+ ASSERT public.claim_whatsapp_match_reminder() IS NULL AND public.claim_whatsapp_match_reschedule() IS NULL;
+ ASSERT tournament_security.whatsapp_allowed('351900000000',now()+interval '1 minute');
+ PERFORM public.whatsapp_sync_session(true,ARRAY['351900000000']);
+ ASSERT NOT tournament_security.whatsapp_allowed('351900000000',now()+interval '1 minute');
+ ASSERT tournament_security.whatsapp_allowed('351900000001',now()+interval '1 minute');
+ ASSERT NOT has_function_privilege('authenticated','public.whatsapp_sync_session(boolean,text[])','execute');
  UPDATE public.match_schedule SET data_partida=(initial_time-interval '4 hours')::date,
   horario=(initial_time-interval '4 hours')::time WHERE id=sid;
  IF public.claim_whatsapp_match_reminder() IS NOT NULL OR public.claim_email_match_reminder() IS NOT NULL

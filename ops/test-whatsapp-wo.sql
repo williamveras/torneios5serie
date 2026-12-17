@@ -1,4 +1,5 @@
 BEGIN;
+UPDATE tournament_security.whatsapp_session SET online=true,checked_at=now(),resume_at=now()-interval '1 day';
 DO $$ BEGIN ASSERT current_database()='torneios_safety_test'; END $$;
 UPDATE public.organizations SET slug='fixture-'||id WHERE slug='torneios-quinta-serie';
 DO $$
@@ -29,6 +30,14 @@ BEGIN
  ASSERT (SELECT count(*)=1 AND bool_and(pix IS NULL) FROM tournament_security.wo_recipients(ra));
  UPDATE tournament_security.whatsapp_wo_config SET pix=key_id WHERE organization_id=org_id;
  UPDATE public.organizations SET slug='torneios-quinta-serie' WHERE id=org_id;
+ PERFORM public.whatsapp_sync_session(true,ARRAY['351900000000']);
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+ DELETE FROM tournament_security.whatsapp_opt_out WHERE phone_hash=md5('351900000000');
+ UPDATE tournament_security.whatsapp_wo_notices SET created_at=now()-interval '1 hour' WHERE result_id=ra;
+ PERFORM public.whatsapp_sync_session(false,'{}');
+ PERFORM public.whatsapp_sync_session(true,'{}');
+ ASSERT public.claim_whatsapp_wo() IS NULL;
+ UPDATE tournament_security.whatsapp_wo_notices SET created_at=now() WHERE result_id=ra;
  msg:=public.claim_whatsapp_wo();
  ASSERT msg->>'phone'='351900000000' AND msg->>'language'='en' AND msg->>'pix'=key_id::text;
  ASSERT public.claim_whatsapp_wo() IS NULL;

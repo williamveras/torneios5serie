@@ -12,7 +12,7 @@ ALTER TABLE tournament_security.whatsapp_session ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON tournament_security.whatsapp_opt_out,tournament_security.whatsapp_session FROM PUBLIC,anon,authenticated;
 INSERT INTO tournament_security.whatsapp_session(online,checked_at,resume_at) VALUES(false,now(),now());
 
-CREATE FUNCTION public.whatsapp_sync_session(_online boolean, _stop text[]) RETURNS void
+CREATE OR REPLACE FUNCTION public.whatsapp_sync_session(_online boolean, _stop text[]) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  INSERT INTO tournament_security.whatsapp_opt_out(phone_hash)
@@ -22,7 +22,8 @@ BEGIN
  UPDATE tournament_security.whatsapp_session
  SET resume_at=CASE WHEN _online AND (NOT online OR checked_at < now()-interval '150 seconds')
                     THEN now() ELSE resume_at END,
-     checked_at=now(), online=_online;
+     checked_at=now(), online=_online
+ WHERE singleton=true;
 END $$;
 REVOKE ALL ON FUNCTION public.whatsapp_sync_session(boolean,text[]) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.whatsapp_sync_session(boolean,text[]) TO service_role;

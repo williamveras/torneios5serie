@@ -68,7 +68,7 @@ export default function ResultsTab({ tournamentId }: Props) {
     setPlayersLoaded(false);
     setSettingsLoaded(false);
     supabase.from("players").select("*").eq("tournament_id", tournamentId).order("nome_completo")
-      .then(({ data }) => { if (data) setPlayers(data); setPlayersLoaded(true); });
+      .then(({ data }) => { if (data) setPlayers(data.filter(p => p.elimination_reason !== "ineligible")); setPlayersLoaded(true); });
     supabase.from("phase_status").select("fase, status").eq("tournament_id", tournamentId)
       .then(({ data }) => {
         const af = getActivePublicPhase((data || []) as any, mainFases);

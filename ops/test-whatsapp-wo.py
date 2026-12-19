@@ -29,6 +29,7 @@ for language in ("pt", "en", "es", "it", "fr"):
         text = app.message_text(dict(notice, language=language, is_team=team))
         for expected in ("W.O.", "R$ 10,00", "Leandro Batista", "fake-key", app.WHATSAPP_COPY[language]["footer"]):
             assert text.count(expected) == 1
+        assert "R$ 12,50" in app.message_text(dict(notice, language=language, is_team=team, cents=1250))
         generic = app.message_text(dict(notice, language=language, is_team=team, pix=None))
         assert app.WO_CONTACT[language] in generic and "R$ 10,00" in generic
         assert not any(word in generic for word in ("Pix", "Leandro", "fake-key", "None"))

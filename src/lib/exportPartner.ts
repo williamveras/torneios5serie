@@ -132,6 +132,7 @@ const buildPlayerMesa = (matchups: ExpMatchup[], fase: string) => {
 // --------- Agregação ---------
 const resultStatus = (ctx: BuildCtx, r: ExpResult): string => {
   const player = ctx.players.find(p => p.id === r.player_id);
+  if (player?.elimination_reason === "ineligible") return "Participação recusada";
   if (player?.eliminado && player.elimination_reason) return player.elimination_reason === "withdrawal" ? "Desistente" : "Eliminado por W.O";
   const match = ctx.matchups.find(m => (m.fase || "Fase de Grupos") === r.fase &&
     (m.player1_id === r.player_id || m.player2_id === r.player_id) &&

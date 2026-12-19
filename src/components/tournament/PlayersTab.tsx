@@ -22,7 +22,10 @@ import type { Tables } from "@/integrations/supabase/types";
 type Player = Tables<"players">;
 type TeamMember = { id?: string; team_id?: string; member_nome: string; member_nick: string | null; member_email: string | null; member_whatsapp: string | null; position: number; is_captain?: boolean };
 
+import { useWOHistory, WOHistoryPanel } from "./WOHistory";
+
 interface Props {
+  manageWO?: boolean;
   tournamentId: string;
   onScheduleMatch?: (playerId: string) => void;
 }
@@ -53,7 +56,8 @@ function distributeIntoGroups(players: Player[], perGroup: number): Map<string, 
   return map;
 }
 
-export default function PlayersTab({ tournamentId, onScheduleMatch }: Props) {
+export default function PlayersTab({ tournamentId, onScheduleMatch, manageWO = false }: Props) {
+  const history = useWOHistory(tournamentId, manageWO);
   const { user } = useAuth();
   const [players, setPlayers] = useState<Player[]>([]);
   const [modalidade, setModalidade] = useState<"individual" | "duplas">("individual");
@@ -487,6 +491,7 @@ export default function PlayersTab({ tournamentId, onScheduleMatch }: Props) {
 
   return (
     <div className="space-y-4">
+      {manageWO && <WOHistoryPanel tid={tournamentId} history={history} refresh={fetchPlayers} />}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <p className="text-sm text-muted-foreground">
           {players.length} {modalidade === "duplas" ? "dupla(s)" : "participante(s)"}
@@ -641,7 +646,7 @@ export default function PlayersTab({ tournamentId, onScheduleMatch }: Props) {
                   <DropdownMenuItem onClick={() => onScheduleMatch?.(p.id)}>
                     <CalendarPlus className="h-4 w-4 mr-2" /> Agendar partida
                   </DropdownMenuItem>
-                  <DropdownMenuItem disabled={p.eliminado && !p.elimination_reason} onClick={() => toggleEliminado(p)}>
+                  <DropdownMenuItem disabled={p.eliminado && (!p.elimination_reason || p.elimination_reason === "ineligible")} onClick={() => toggleEliminado(p)}>
                     {p.eliminado ? (
                       <><RotateCcw className="h-4 w-4 mr-2" /> {p.elimination_reason ? "Reverter eliminação" : "Eliminação automática — revise os resultados"}</>
                     ) : (
@@ -669,12 +674,14 @@ export default function PlayersTab({ tournamentId, onScheduleMatch }: Props) {
                 <div className="font-medium">
                   <div className="flex items-center flex-wrap gap-2">
                     <span>{p.nome_completo}</span>
+                    {manageWO && history.data?.some(r => r.pid === p.id && r.cases.some(c => c.verification !== "dismiss")) &&
+                      <Badge variant="outline">Histórico de W.O. anterior</Badge>}
                     {isTeam && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary text-xs px-2 py-0.5">
                         <Users className="h-3 w-3" /> Dupla
                       </span>
                     )}
-                    {p.eliminado && <Badge variant="destructive">{p.elimination_reason === "withdrawal" ? "Eliminado por desistência" : p.elimination_reason === "wo" ? "Eliminado por W.O" : "Eliminado"}</Badge>}
+                    {p.eliminado && <Badge variant="destructive">{p.elimination_reason === "ineligible" ? "Participação recusada" : p.elimination_reason === "withdrawal" ? "Eliminado por desistência" : p.elimination_reason === "wo" ? "Eliminado por W.O" : "Eliminado"}</Badge>}
                   </div>
                   {isTeam && members.length > 0 && (() => {
                     const captain = members.find(m => m.is_captain);

@@ -146,7 +146,7 @@ export default function TournamentPage({ tournament, onBack, manageWO }: Props) 
           <TabsContent value="sponsors"><SponsorsTab tournamentId={tournament.id} /></TabsContent>
           <TabsContent value="informes"><AnnouncementsTab key={tournament.id} tournamentId={tournament.id} /></TabsContent>
           <TabsContent value="players">
-            <PlayersTab tournamentId={tournament.id} onScheduleMatch={handleScheduleForPlayer} />
+            <PlayersTab manageWO={manageWO} tournamentId={tournament.id} onScheduleMatch={handleScheduleForPlayer} />
           </TabsContent>
           <TabsContent value="matchups">
             <MatchupsTab

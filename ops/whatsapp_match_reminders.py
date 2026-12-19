@@ -168,31 +168,31 @@ WO_COPY = {
     "pt": (
         "Foi registrada uma penalidade de W.O. por não comparecimento.",
         "Sua dupla recebeu uma penalidade de W.O. por não comparecimento. Combine o pagamento com sua dupla e o moderador para evitar duplicidade.",
-        "Para continuar no torneio e participar dos demais jogos da rodada, pague a multa de R$ 10,00 até o fim desta rodada.",
+        "Para continuar no torneio e participar dos demais jogos da rodada, pague a multa de {fee} até o fim desta rodada.",
         "Chave Pix", "Envie o comprovante ao moderador Leandro Batista.",
     ),
     "en": (
         "A walkover (W.O.) penalty was recorded for your absence.",
         "Your team received a walkover (W.O.) penalty for a no-show. Coordinate payment with your partner and the moderator to avoid duplicate payments.",
-        "To stay in the tournament and play the remaining matches of this round, pay the R$ 10,00 fine by the end of this round.",
+        "To stay in the tournament and play the remaining matches of this round, pay the {fee} fine by the end of this round.",
         "Pix key", "Send proof of payment to moderator Leandro Batista.",
     ),
     "es": (
         "Se registró una penalización por incomparecencia (W.O.).",
         "Tu equipo recibió una penalización por incomparecencia (W.O.). Coordina el pago con tu compañero y el moderador para evitar pagos duplicados.",
-        "Para seguir en el torneo y jugar los demás partidos de la ronda, paga la multa de R$ 10,00 antes de que termine esta ronda.",
+        "Para seguir en el torneo y jugar los demás partidos de la ronda, paga la multa de {fee} antes de que termine esta ronda.",
         "Clave Pix", "Envía el comprobante al moderador Leandro Batista.",
     ),
     "fr": (
         "Une pénalité pour absence (W.O.) a été enregistrée.",
         "Votre équipe a reçu une pénalité pour absence (W.O.). Coordonnez le paiement avec votre partenaire et le modérateur pour éviter un double paiement.",
-        "Pour rester dans le tournoi et jouer les autres matchs de ce tour, réglez l’amende de R$ 10,00 avant la fin de ce tour.",
+        "Pour rester dans le tournoi et jouer les autres matchs de ce tour, réglez l’amende de {fee} avant la fin de ce tour.",
         "Clé Pix", "Envoyez le justificatif de paiement au modérateur Leandro Batista.",
     ),
     "it": (
         "È stata registrata una penalità per mancata presentazione (W.O.).",
         "La tua squadra ha ricevuto una penalità per mancata presentazione (W.O.). Concorda il pagamento con il tuo compagno e il moderatore per evitare doppi pagamenti.",
-        "Per restare nel torneo e giocare le altre partite del turno, paga la multa di R$ 10,00 entro la fine di questo turno.",
+        "Per restare nel torneo e giocare le altre partite del turno, paga la multa di {fee} entro la fine di questo turno.",
         "Chiave Pix", "Invia la ricevuta al moderatore Leandro Batista.",
     ),
 }
@@ -216,6 +216,8 @@ def message_text(row):
     copy = WHATSAPP_COPY[language]
     if row.get("notice_id"):
         single, team, instructions, label, receipt = WO_COPY[language]
+        cents = int(row.get("cents", 1000))
+        instructions = instructions.format(fee=f"R$ {cents // 100},{cents % 100:02d}")
         payment = f"{label}:\n{row['pix']}\n\n{receipt}" if row.get("pix") else WO_CONTACT[language]
         return (f"*{clean(row['brand'])}*\n{clean(row['tournament'])}\n\n"
                 f"{team if row.get('is_team') else single}\n\n{instructions}\n\n"

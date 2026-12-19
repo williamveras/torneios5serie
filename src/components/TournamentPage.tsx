@@ -25,11 +25,12 @@ type Tournament = Tables<"tournaments">;
 
 interface Props {
   manageWO: boolean;
+  reviewWO: boolean;
   tournament: Tournament;
   onBack: () => void;
 }
 
-export default function TournamentPage({ tournament, onBack, manageWO }: Props) {
+export default function TournamentPage({ tournament, onBack, manageWO, reviewWO }: Props) {
   const [activeTab, setActiveTab] = useState("players");
   const pendingWO = useWalkoverCount(tournament.id, manageWO, activeTab);
   const [settingsRevision, setSettingsRevision] = useState(0);
@@ -146,7 +147,7 @@ export default function TournamentPage({ tournament, onBack, manageWO }: Props) 
           <TabsContent value="sponsors"><SponsorsTab tournamentId={tournament.id} /></TabsContent>
           <TabsContent value="informes"><AnnouncementsTab key={tournament.id} tournamentId={tournament.id} /></TabsContent>
           <TabsContent value="players">
-            <PlayersTab manageWO={manageWO} tournamentId={tournament.id} onScheduleMatch={handleScheduleForPlayer} />
+            <PlayersTab manageWO={reviewWO} tournamentId={tournament.id} onScheduleMatch={handleScheduleForPlayer} />
           </TabsContent>
           <TabsContent value="matchups">
             <MatchupsTab

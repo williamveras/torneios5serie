@@ -18,6 +18,13 @@ BEGIN
 
  ASSERT NOT has_function_privilege('anon','public.wo_history(uuid)','execute');
  BEGIN PERFORM public.wo_history(tid); RAISE EXCEPTION 'member access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ ASSERT jsonb_array_length(public.wo_dashboard(tid)->'rows')=2;
+ PERFORM public.wo_record(tid,r,'0','contact');
+ SELECT revision INTO rev FROM tournament_security.wo_cases WHERE id=r;
+ PERFORM public.wo_record(tid,r,rev,'paid');
+ ASSERT public.wo_control(tid)='1'::jsonb;
+ SELECT revision INTO rev FROM tournament_security.wo_cases WHERE id=r;
+ PERFORM public.wo_record(tid,r,rev,'reset');
  UPDATE public.organization_members SET role='admin' WHERE user_id=u AND organization_id=org;
  INSERT INTO public.tournaments(id,nome,data_inicio,created_by,organization_id) VALUES(other_tid,'Next',current_date+1,u,org);
  INSERT INTO public.players(id,tournament_id,nome_completo,is_team) VALUES(other_player,other_tid,'Team',true);
@@ -53,6 +60,7 @@ BEGIN
  INSERT INTO public.organizations(nome,slug,created_by) VALUES('Other','wo-other',u) RETURNING id INTO org;
  UPDATE public.tournaments SET organization_id=org WHERE id=tid;
  ASSERT public.wo_history(other_tid)='[]'::jsonb;
+ BEGIN PERFORM public.wo_dashboard(tid); RAISE EXCEPTION 'cross-org'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM public.wo_set_fee(other_tid,775,1000);
  INSERT INTO public.match_results(tournament_id,player_id,fase,grupo,rodada,pontos_jogo,pontos_mesa,penalidades,created_at)
  VALUES(other_tid,other_player,'Fase de Grupos','2',1,0,0,'W.O',clock_timestamp());

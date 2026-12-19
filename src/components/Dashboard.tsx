@@ -109,7 +109,8 @@ export default function Dashboard() {
 
   if (selectedTournament) {
     return <TournamentPage tournament={selectedTournament}
-      manageWO={activeOrgId === selectedTournament.organization_id && (activeOrg?.role === "owner" || activeOrg?.role === "admin")}
+      manageWO={!!activeOrg && activeOrgId === selectedTournament.organization_id}
+      reviewWO={activeOrgId === selectedTournament.organization_id && (activeOrg?.role === "owner" || activeOrg?.role === "admin")}
       onBack={() => { setSelectedTournament(null); fetchTournaments(); }} />;
   }
 

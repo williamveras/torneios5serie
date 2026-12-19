@@ -16,7 +16,7 @@ BEGIN
  (r2,tid,a,'Fase de Grupos','2',2,0,0,'W.O.'),(gen_random_uuid(),tid,b,'Fase de Grupos','2',3,0,0,'Eliminado por W.O');
  PERFORM set_config('request.jwt.claim.sub',u::text,true);
  ASSERT NOT has_function_privilege('anon','public.wo_control(uuid,boolean)','execute');
- BEGIN PERFORM public.wo_control(tid,true); RAISE EXCEPTION 'member access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ ASSERT jsonb_array_length(public.wo_control(tid,true))=2;
  UPDATE public.organization_members SET role='admin' WHERE user_id=u AND organization_id=org;
  INSERT INTO public.tournaments(id,nome,data_inicio,created_by,organization_id) VALUES(other_tid,'Second fixture',current_date,u,org);
  INSERT INTO public.players(id,tournament_id,nome_completo) VALUES(other_player,other_tid,'A');

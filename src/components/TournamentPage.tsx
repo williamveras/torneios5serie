@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import type { Tables } from "@/integrations/supabase/types";
 import PlayersTab from "./tournament/PlayersTab";
+import WalkoversTab, { useWalkoverCount } from "./tournament/WalkoversTab";
 import MatchupsTab from "./tournament/MatchupsTab";
 import AnnouncementsTab from "./tournament/AnnouncementsTab";
 import ResultsTab from "./tournament/ResultsTab";
@@ -23,12 +24,14 @@ import { supabase } from "@/integrations/supabase/client";
 type Tournament = Tables<"tournaments">;
 
 interface Props {
+  manageWO: boolean;
   tournament: Tournament;
   onBack: () => void;
 }
 
-export default function TournamentPage({ tournament, onBack }: Props) {
+export default function TournamentPage({ tournament, onBack, manageWO }: Props) {
   const [activeTab, setActiveTab] = useState("players");
+  const pendingWO = useWalkoverCount(tournament.id, manageWO, activeTab);
   const [settingsRevision, setSettingsRevision] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const mainFases = useMainFases(tournament.id);
@@ -129,6 +132,7 @@ export default function TournamentPage({ tournament, onBack }: Props) {
             <TabsTrigger value="players">Participantes</TabsTrigger>
             <TabsTrigger value="matchups">Confrontos e sorteios</TabsTrigger>
             <TabsTrigger value="results">Registrar Resultados</TabsTrigger>
+            {manageWO && <TabsTrigger value="walkovers">Controle de W.O.{pendingWO ? ` (${pendingWO})` : ""}</TabsTrigger>}
             <TabsTrigger value="schedule">Agenda</TabsTrigger>
             <TabsTrigger value="standings">{standingsLabel}</TabsTrigger>
             <TabsTrigger value="stats">Estatísticas</TabsTrigger>
@@ -154,6 +158,7 @@ export default function TournamentPage({ tournament, onBack }: Props) {
           <TabsContent value="results">
             <ResultsTab tournamentId={tournament.id} />
           </TabsContent>
+          {manageWO && <TabsContent value="walkovers"><WalkoversTab key={tournament.id} tournamentId={tournament.id} /></TabsContent>}
           <TabsContent value="schedule">
             <ScheduleTab
               tournamentId={tournament.id}
